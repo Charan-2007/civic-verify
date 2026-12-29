@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "roboto",
+        "createdAt": "2026-12-29T14:57:29.632Z",
+        "reason": "Selected from local D:\\Fonts as the only full-weight clean UI/body sans-serif per user Phase 0 prompt"
+      }
+    ]
+  }
+}
