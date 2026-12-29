@@ -144,6 +144,9 @@ npm run dev -- --host 127.0.0.1 --port 5173
 ---
 
 ## 7. Changelog (Reverse Chronological)
+- **2026-12-29 (Final Demo Prep on `main`):**
+  - Checked out `main` (keeping `try-heroui` unmerged as backup), verified clean `frontend/dist` build (`991ms`), and created `backend/.env` from `.env.example` (awaiting `GEMINI_API_KEY` for live Gemini RAG; offline fallback verified active).
+  - End-to-end smoke test passed: Admin login, PDF upload (`Borewell Licensing Amendment Circular 2026`, `relation_type=replaces`, `target_doc_id=2`), automatic superseding of 2025 circular (`status=superseded`), `HTTP 429` rate-limit verification, and `TE`/`HI` amended queries with verbatim PDF quotes in the Evidence Panel (`0` console errors, `0` overflow).
 - **2026-12-29 (Component Overhaul & Handoff Setup):**
   - Replaced all 3 raw browser widgets in `AdminView.tsx` (`<input type="date">`, Amendment Relation `<select>`, Target Circular `<select>`) with custom Dark/Light-themed Radix `Popover` + `Calendar` (`react-day-picker` + `date-fns`) and Radix `Select` primitives (`select.tsx`, `popover.tsx`, `calendar.tsx`).
   - Removed the redundant dashed empty box on `Ask`, sharpened composer focus ring & `Verify ↑` active/disabled button contrast, and added themed scrollbars and `.cv-popover-in` animation in `index.css`.
