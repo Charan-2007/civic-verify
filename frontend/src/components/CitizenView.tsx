@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { Button, Chip } from "@heroui/react";
 import {
   AlertCircle,
   ArrowUp,
@@ -299,38 +300,31 @@ export function CitizenView({
               </button>
             )}
 
-            <button
+            <Button
               type="submit"
-              disabled={!question.trim() || loading}
+              isDisabled={!question.trim() || loading}
               aria-label={meta.submitLabel}
-              className={cn(
-                "inline-flex h-10 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold",
-                "transition-[background-color,color,opacity,transform] duration-150 active:scale-[0.97]",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                question.trim() && !loading
-                  ? "bg-primary text-primary-foreground shadow-xs hover:opacity-90"
-                  : "cursor-not-allowed border border-border bg-muted text-muted-foreground",
-              )}
+              variant={question.trim() && !loading ? "primary" : "secondary"}
+              size="md"
+              className="h-10 gap-1.5 px-3.5 text-xs font-semibold"
             >
               <span className="hidden sm:inline">{meta.submitLabel}</span>
               <ArrowUp className="h-4 w-4" aria-hidden="true" />
-            </button>
+            </Button>
           </div>
         </div>
 
         {/* Composer footer bar: hint + live Remaining Quota badge */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/80 bg-muted/25 px-3.5 py-2 text-[11px] text-muted-foreground">
           <span>Enter to verify · Repeats are free</span>
-          <span
-            className={cn(
-              "inline-flex items-center rounded-full border px-2 py-0.5 font-medium tabular-nums",
-              remainingQuota > 2
-                ? "border-border bg-card text-foreground"
-                : "border-status-amended-border bg-status-amended-bg text-status-amended",
-            )}
+          <Chip
+            size="sm"
+            variant="soft"
+            color={remainingQuota > 2 ? "default" : "warning"}
+            className="tabular-nums"
           >
             {remainingQuota}/{DAILY_LIMIT} left today
-          </span>
+          </Chip>
         </div>
       </form>
 

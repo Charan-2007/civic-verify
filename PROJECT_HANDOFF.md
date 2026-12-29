@@ -144,6 +144,11 @@ npm run dev -- --host 127.0.0.1 --port 5173
 ---
 
 ## 7. Changelog (Reverse Chronological)
+- **2026-12-29 (Deep Audit, Unslop, Dogfood QA & HeroUI v3 Comparison):**
+  - Cleaned dead code & unused deps (`App.css`, Vite template SVGs, unused `PopoverAnchor`/`SelectGroup`/duplicate `App` export, `@radix-ui/react-slot`, `class-variance-authority`).
+  - Fixed backend validation & edge-case bugs: reject whitespace-only queries (`QueryRequest` `field_validator` → HTTP `422`), reject blank stripped PDF titles, add 20 MB upload cap (`HTTP 413`), and normalize SQLite naive UTC comparison in `_fresh_queries_today`.
+  - Unslop pass across `CitizenView.tsx` & `ProofView.tsx` (tightened copy, removed decorative quota dot, concise `Sample Data` label) and fixed 2-line Hindi placeholder clipping at `375×812` (`min-h-[60px] sm:min-h-[44px]`).
+  - Created git repo with baseline `main` (`shadcn/ui` + Radix) and comparison branch `try-heroui` (`@heroui/react@3.2.9` + `@heroui/styles@3.2.9`). Both branches preserved unmerged.
 - **2026-12-29 (Component Overhaul & Handoff Setup):**
   - Replaced all 3 raw browser widgets in `AdminView.tsx` (`<input type="date">`, Amendment Relation `<select>`, Target Circular `<select>`) with custom Dark/Light-themed Radix `Popover` + `Calendar` (`react-day-picker` + `date-fns`) and Radix `Select` primitives (`select.tsx`, `popover.tsx`, `calendar.tsx`).
   - Removed the redundant dashed empty box on `Ask`, sharpened composer focus ring & `Verify ↑` active/disabled button contrast, and added themed scrollbars and `.cv-popover-in` animation in `index.css`.
@@ -161,7 +166,10 @@ npm run dev -- --host 127.0.0.1 --port 5173
 ---
 
 ## 8. Current Status & Pending Tasks
-- **Verified Working:** Frontend build, 0 raw `<select>`/`type="date"`, 0 `impeccable detect` anti-patterns, FastAPI backend + SQLite seed (3 circulars with 2026 amending 2025, 1 admin, 50-question eval record), round-trip URL routing, offline RAG fallback, and responsive Dark/Light layouts at `1440×900` and `375×812`.
+- **Git Branches (Both Preserved Unmerged):**
+  - `main` (**Recommended** — `shadcn/ui` + Radix): CSS `41.31 kB` (`8.16 kB` gzip), JS `710.42 kB` (`221.44 kB` gzip), `819ms` build, crisp Dark/Light open-state `Calendar` & `Select` contrast. Switch: `git checkout main`.
+  - `try-heroui` (`@heroui/react@3.2.9` + `@heroui/styles@3.2.9`): CSS `510.50 kB` (`49.12 kB` gzip, 6× larger), JS `964.22 kB` (`303.70 kB` gzip), `1.58s` build; compiles cleanly but `@heroui/styles` token collisions cause weak weekday/outside-day contrast in the dark Calendar popover. Switch: `git checkout try-heroui`.
+- **Verified Working:** `tsc --noEmit`, `npm run build`, `python -m compileall`, `0` raw `<select>`/`type="date"`, `0` `impeccable detect` anti-patterns, whitespace-query rejection (`422`), Hindi/Telugu Indic layouts at `375×812` and `1440×900`, wrong-password alert, Clear History, round-trip URL routing, and open-state `Select`/`Calendar`/`EvidencePanel` screenshots.
 - **Pending / Optional Next Steps:**
   - Add a live `GEMINI_API_KEY` in `backend/.env` and re-run `seed.py` to populate ChromaDB embeddings with `gemini-embedding-001` and enable live multilingual `gemini-3.5-flash-lite` generation.
   - Configure PostgreSQL (`DATABASE_URL`) and Redis (`REDIS_URL`) for production deployment.

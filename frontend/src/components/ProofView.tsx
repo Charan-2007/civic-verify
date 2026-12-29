@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
+import { Button, Card, Chip } from "@heroui/react";
 import {
   AlertCircle,
   AlertTriangle,
@@ -204,18 +205,15 @@ export function ProofView({ onNavigateAsk }: ProofViewProps) {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onNavigateAsk}
-          className={cn(
-            "inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-medium text-primary-foreground",
-            "transition-transform duration-150 hover:opacity-90 active:scale-[0.98]",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          )}
+        <Button
+          onPress={onNavigateAsk}
+          variant="primary"
+          size="md"
+          className="shrink-0 gap-1.5 text-xs font-medium"
         >
           <span>Try Live Query</span>
           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
+        </Button>
       </div>
 
       {error && (
@@ -248,9 +246,9 @@ export function ProofView({ onNavigateAsk }: ProofViewProps) {
                 const Icon = card.icon;
                 const clamped = Math.max(0, Math.min(100, card.value)) / 100;
                 return (
-                  <div
+                  <Card
                     key={card.label}
-                    className="flex flex-col justify-between rounded-xl border border-border bg-card p-5"
+                    className="flex flex-col justify-between rounded-xl border border-border bg-card p-5 shadow-none"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-medium text-muted-foreground">
@@ -283,7 +281,7 @@ export function ProofView({ onNavigateAsk }: ProofViewProps) {
                     <p className="mt-2.5 text-xs leading-relaxed text-muted-foreground">
                       {card.note}
                     </p>
-                  </div>
+                  </Card>
                 );
               })}
             </div>
@@ -386,9 +384,13 @@ export function ProofView({ onNavigateAsk }: ProofViewProps) {
                             {row.quoteVerified}
                           </td>
                           <td className="px-4 py-3 text-right sm:px-5">
-                            <span className="inline-flex items-center gap-1 rounded-md border border-status-verified-border bg-status-verified-bg px-2 py-0.5 text-[11px] font-semibold text-status-verified">
+                            <Chip
+                              size="sm"
+                              variant="soft"
+                              color={row.passed ? "success" : "danger"}
+                            >
                               {row.passed ? "Pass" : "Fail"}
-                            </span>
+                            </Chip>
                           </td>
                         </tr>
                       );

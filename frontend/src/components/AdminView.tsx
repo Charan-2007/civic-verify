@@ -1,5 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { format, isValid, parseISO } from "date-fns";
+import { parseDate } from "@internationalized/date";
+import {
+  Button,
+  Calendar as HeroCalendar,
+  Card,
+  Chip,
+  DateField,
+  DatePicker,
+  ListBox,
+  Select as HeroSelect,
+} from "@heroui/react";
 import {
   AlertCircle,
   ArrowLeft,
@@ -17,19 +27,6 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { Calendar } from "@/components/ui/calendar";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   fetchAdminDocuments,
   loginAdmin,
@@ -72,7 +69,6 @@ export function AdminView({ onNavigateAsk }: AdminViewProps) {
   // Upload form state
   const [title, setTitle] = useState("");
   const [effectiveDate, setEffectiveDate] = useState("2026-04-01");
-  const [dateOpen, setDateOpen] = useState(false);
   const [relationType, setRelationType] = useState<AmendmentRelation>("none");
   const [targetDocId, setTargetDocId] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -323,18 +319,15 @@ export function AdminView({ onNavigateAsk }: AdminViewProps) {
               </div>
             )}
 
-            <button
+            <Button
               type="submit"
-              disabled={authLoading}
-              className={cn(
-                "mt-1 inline-flex min-h-[40px] items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground",
-                "transition-transform duration-150 hover:opacity-90 active:scale-[0.98]",
-                "disabled:cursor-not-allowed disabled:opacity-50",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              )}
+              isDisabled={authLoading}
+              variant="primary"
+              fullWidth
+              className="mt-1 min-h-[40px] text-sm font-medium"
             >
               {authLoading ? "Signing in..." : "Sign in"}
-            </button>
+            </Button>
           </form>
 
           <div className="mt-4 flex flex-col gap-2 border-t border-border pt-3.5">
@@ -411,9 +404,9 @@ export function AdminView({ onNavigateAsk }: AdminViewProps) {
           { label: "Superseded", value: stats.superseded, tone: "text-status-superseded" },
           { label: "Indexed Clauses", value: stats.clauses, tone: "text-foreground" },
         ].map((stat) => (
-          <div
+          <Card
             key={stat.label}
-            className="rounded-xl border border-border bg-card px-4 py-3"
+            className="rounded-xl border border-border bg-card px-4 py-3 shadow-none"
           >
             <div className="text-[11px] font-medium text-muted-foreground">
               {stat.label}
@@ -426,7 +419,7 @@ export function AdminView({ onNavigateAsk }: AdminViewProps) {
             >
               {stat.value}
             </div>
-          </div>
+          </Card>
         ))}
       </div>
 
@@ -465,53 +458,40 @@ export function AdminView({ onNavigateAsk }: AdminViewProps) {
             >
               Effective Date
             </label>
-            <Popover open={dateOpen} onOpenChange={setDateOpen}>
-              <PopoverTrigger asChild>
-                <button
-                  id="cv-doc-date"
-                  type="button"
-                  aria-label="Choose effective date"
-                  className={cn(
-                    "flex min-h-[40px] w-full items-center justify-between gap-2 rounded-lg border border-input bg-background px-3 text-left text-sm tabular-nums text-foreground",
-                    "transition-colors hover:border-ring/60",
-                    "focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/25",
-                  )}
-                >
-                  <span>
-                    {(() => {
-                      const parsed = parseISO(effectiveDate);
-                      return isValid(parsed)
-                        ? format(parsed, "dd MMM yyyy")
-                        : "Pick a date";
-                    })()}
-                  </span>
-                  <CalendarIcon
-                    className="h-4 w-4 shrink-0 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                </button>
-              </PopoverTrigger>
-              <PopoverContent align="start">
-                <Calendar
-                  mode="single"
-                  selected={
-                    isValid(parseISO(effectiveDate))
-                      ? parseISO(effectiveDate)
-                      : undefined
-                  }
-                  defaultMonth={
-                    isValid(parseISO(effectiveDate))
-                      ? parseISO(effectiveDate)
-                      : new Date(2026, 3, 1)
-                  }
-                  onSelect={(day) => {
-                    if (!day) return;
-                    setEffectiveDate(format(day, "yyyy-MM-dd"));
-                    setDateOpen(false);
-                  }}
-                />
-              </PopoverContent>
-            </Popover>
+            <DatePicker
+              value={parseDate(effectiveDate)}
+              onChange={(val) => {
+                if (val) setEffectiveDate(val.toString());
+              }}
+              aria-label="Effective Date"
+              className="w-full"
+            >
+              <DateField.Group className="flex min-h-[40px] w-full items-center justify-between rounded-lg border border-input bg-background px-3 text-sm tabular-nums text-foreground">
+                <DateField.Input>
+                  {(segment) => <DateField.Segment segment={segment} />}
+                </DateField.Input>
+                <DatePicker.Trigger id="cv-doc-date" aria-label="Open calendar">
+                  <CalendarIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                </DatePicker.Trigger>
+              </DateField.Group>
+              <DatePicker.Popover className="rounded-xl border border-border bg-popover p-2 text-popover-foreground shadow-lg">
+                <HeroCalendar aria-label="Select effective date">
+                  <HeroCalendar.Header>
+                    <HeroCalendar.NavButton slot="previous" />
+                    <HeroCalendar.Heading />
+                    <HeroCalendar.NavButton slot="next" />
+                  </HeroCalendar.Header>
+                  <HeroCalendar.Grid>
+                    <HeroCalendar.GridHeader>
+                      {(day) => <HeroCalendar.HeaderCell>{day}</HeroCalendar.HeaderCell>}
+                    </HeroCalendar.GridHeader>
+                    <HeroCalendar.GridBody>
+                      {(date) => <HeroCalendar.Cell date={date} />}
+                    </HeroCalendar.GridBody>
+                  </HeroCalendar.Grid>
+                </HeroCalendar>
+              </DatePicker.Popover>
+            </DatePicker>
           </div>
 
           <div className="flex flex-col gap-1.5">
@@ -521,24 +501,40 @@ export function AdminView({ onNavigateAsk }: AdminViewProps) {
             >
               Amendment Relation
             </label>
-            <Select
-              value={relationType}
-              onValueChange={(val) => {
-                const next = val as AmendmentRelation;
+            <HeroSelect
+              selectedKey={relationType}
+              onSelectionChange={(key) => {
+                const next = String(key ?? "none") as AmendmentRelation;
                 setRelationType(next);
                 if (next === "none") setTargetDocId("");
               }}
+              aria-label="Amendment Relation"
+              fullWidth
             >
-              <SelectTrigger id="cv-doc-relation" aria-label="Amendment Relation">
-                <SelectValue placeholder="Select relation..." />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">None (New circular)</SelectItem>
-                <SelectItem value="amends">Amends existing circular</SelectItem>
-                <SelectItem value="replaces">Replaces existing circular</SelectItem>
-                <SelectItem value="repeals">Repeals existing circular</SelectItem>
-              </SelectContent>
-            </Select>
+              <HeroSelect.Trigger
+                id="cv-doc-relation"
+                className="flex min-h-[40px] w-full items-center justify-between rounded-lg border border-input bg-background px-3 text-sm text-foreground"
+              >
+                <HeroSelect.Value />
+                <HeroSelect.Indicator />
+              </HeroSelect.Trigger>
+              <HeroSelect.Popover className="rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-lg">
+                <ListBox>
+                  <ListBox.Item id="none" textValue="None (New circular)">
+                    None (New circular)
+                  </ListBox.Item>
+                  <ListBox.Item id="amends" textValue="Amends existing circular">
+                    Amends existing circular
+                  </ListBox.Item>
+                  <ListBox.Item id="replaces" textValue="Replaces existing circular">
+                    Replaces existing circular
+                  </ListBox.Item>
+                  <ListBox.Item id="repeals" textValue="Repeals existing circular">
+                    Repeals existing circular
+                  </ListBox.Item>
+                </ListBox>
+              </HeroSelect.Popover>
+            </HeroSelect>
           </div>
 
           <div className="flex flex-col gap-1.5 sm:col-span-2">
@@ -551,28 +547,39 @@ export function AdminView({ onNavigateAsk }: AdminViewProps) {
             >
               Target Circular
             </label>
-            <Select
-              disabled={relationType === "none"}
-              value={targetDocId || undefined}
-              onValueChange={(val) => setTargetDocId(val)}
+            <HeroSelect
+              isDisabled={relationType === "none"}
+              selectedKey={targetDocId || null}
+              onSelectionChange={(key) => setTargetDocId(key ? String(key) : "")}
+              placeholder={
+                relationType === "none"
+                  ? "Not applicable for a new circular"
+                  : "Select the prior circular..."
+              }
+              aria-label="Target Circular"
+              fullWidth
             >
-              <SelectTrigger id="cv-doc-target" aria-label="Target Circular">
-                <SelectValue
-                  placeholder={
-                    relationType === "none"
-                      ? "Not applicable for a new circular"
-                      : "Select the prior circular..."
-                  }
-                />
-              </SelectTrigger>
-              <SelectContent>
-                {documents.map((doc) => (
-                  <SelectItem key={doc.id} value={String(doc.id)}>
-                    {doc.title} ({doc.effective_date})
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              <HeroSelect.Trigger
+                id="cv-doc-target"
+                className="flex min-h-[40px] w-full items-center justify-between rounded-lg border border-input bg-background px-3 text-sm text-foreground disabled:opacity-50"
+              >
+                <HeroSelect.Value />
+                <HeroSelect.Indicator />
+              </HeroSelect.Trigger>
+              <HeroSelect.Popover className="rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-lg">
+                <ListBox>
+                  {documents.map((doc) => (
+                    <ListBox.Item
+                      key={doc.id}
+                      id={String(doc.id)}
+                      textValue={`${doc.title} (${doc.effective_date})`}
+                    >
+                      {doc.title} ({doc.effective_date})
+                    </ListBox.Item>
+                  ))}
+                </ListBox>
+              </HeroSelect.Popover>
+            </HeroSelect>
           </div>
 
           {/* Drag-and-drop PDF zone with file preview & remove button */}
@@ -809,16 +816,14 @@ export function AdminView({ onNavigateAsk }: AdminViewProps) {
                       {doc.effective_date}
                     </td>
                     <td className="px-4 py-3">
-                      <span
-                        className={cn(
-                          "inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium capitalize",
-                          doc.status === "active"
-                            ? "border-status-verified-border bg-status-verified-bg text-status-verified"
-                            : "border-status-superseded-border bg-status-superseded-bg text-status-superseded",
-                        )}
+                      <Chip
+                        size="sm"
+                        variant="soft"
+                        color={doc.status === "active" ? "success" : "danger"}
+                        className="capitalize"
                       >
                         {doc.status}
-                      </span>
+                      </Chip>
                     </td>
                     <td className="px-4 py-3">
                       {doc.amendment_relation === "none" ? (
