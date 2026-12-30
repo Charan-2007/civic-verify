@@ -165,6 +165,10 @@ cd "d:\Civic Verify\frontend"; npm run test:e2e                         # Playwr
 ---
 
 ## 7. Changelog (Reverse Chronological)
+- **2026-12-31 (`v1.2.3` — Your Session Stats on ProofView on `main`):**
+  - Added `frontend/src/lib/userStats.ts` (`cv-user-stats` in `localStorage`) and wired `recordUserQueryStat()` in `CitizenView.tsx` to track total asked, verified/amended/refused breakdown, total citations, average response time (ms), and `live` vs `offline` mode counts.
+  - Added localized **Your Session Stats** card section (`EN`, `TE`, `HI`, `TA`, `KN`) with empty state and **Reset** button directly on `ProofView.tsx` alongside the fixed 50-question benchmark.
+  - Bumped `frontend/package.json` to **`"version": "1.2.3"`**.
 - **2026-12-31 (`v1.2.2` — Full ProofView Localization & `mixed` Mode Badge Fix on `main`):**
   - Passed `lang={lang}` from `App.tsx` to `ProofView.tsx` and localized headings, subtitle, `Try Live Query`, run summary strip, mode badges (`Live Gemini RAG` / `Mixed mode` / `Offline keyword baseline`), all 4 KPI cards, and `Verification Method` Steps 1–4 across `EN`, `TE`, `HI`, `TA`, and `KN`.
   - Fixed `ProofView.tsx` mode badge so `metrics.mode === "mixed"` displays **`Mixed mode`** instead of mislabeling it as `"Offline keyword baseline"`.

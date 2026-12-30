@@ -33,6 +33,7 @@ import {
 } from "@/lib/guideData";
 import { UI_STRINGS } from "@/lib/i18n";
 import { SAMPLE_QUESTIONS } from "@/lib/mockData";
+import { recordUserQueryStat } from "@/lib/userStats";
 import { cn, formatDisplayDate } from "@/lib/utils";
 import type { Citation, LangCode, QueryResponse, QueryStatus } from "@/types/api";
 
@@ -321,7 +322,9 @@ export function CitizenView({
     }
 
     try {
+      const startedAt = performance.now();
       const result = await queryCivic(trimmed, queryLang);
+      recordUserQueryStat(result, performance.now() - startedAt);
       setResponse(result);
       setResponseLang(queryLang);
       setRemainingQuota(result.remaining_quota);

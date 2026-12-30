@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { fetchEvalMetrics } from "@/lib/api";
+import { loadUserStats, resetUserStats, type UserSessionStats } from "@/lib/userStats";
 import { cn } from "@/lib/utils";
 import type { EvalCaseItem, EvalMetrics, LangCode } from "@/types/api";
 
@@ -247,8 +248,110 @@ function formatUpdatedAt(iso: string | null): string {
   });
 }
 
+const SESSION_STATS_COPY: Record<
+  LangCode,
+  {
+    sectionTitle: string;
+    sectionSubtitle: string;
+    reset: string;
+    empty: string;
+    asked: string;
+    verified: string;
+    amended: string;
+    refused: string;
+    citations: string;
+    avgTime: string;
+    liveMode: string;
+    offlineMode: string;
+  }
+> = {
+  EN: {
+    sectionTitle: "Your Session Stats",
+    sectionSubtitle: "Live metrics tracked locally on this device.",
+    reset: "Reset",
+    empty: "Ask a question on the Ask tab to start tracking your live stats.",
+    asked: "Questions asked",
+    verified: "Verified",
+    amended: "Amended",
+    refused: "Refused",
+    citations: "Quotes cited",
+    avgTime: "Avg response",
+    liveMode: "Live Gemini",
+    offlineMode: "Offline fallback",
+  },
+  TE: {
+    sectionTitle: "మీ సెషన్ గణాంకాలు",
+    sectionSubtitle: "ఈ పరికరంలో స్థానికంగా ట్రాక్ చేయబడిన లైవ్ వివరాలు.",
+    reset: "రీసెట్",
+    empty: "మీ లైవ్ గణాంకాలను చూడటానికి అడగండి ట్యాబ్‌లో ఒక ప్రశ్న అడగండి.",
+    asked: "అడిగిన ప్రశ్నలు",
+    verified: "ధృవీకరించబడింది",
+    amended: "సవరించబడింది",
+    refused: "తిరస్కరించబడింది",
+    citations: "ఉల్లేఖనలు",
+    avgTime: "సగటు సమయం",
+    liveMode: "లైవ్ Gemini",
+    offlineMode: "ఆఫ్‌లైన్ ఫాల్‌బ్యాక్",
+  },
+  HI: {
+    sectionTitle: "आपके सत्र के आँकड़े",
+    sectionSubtitle: "इस डिवाइस पर स्थानीय रूप से ट्रैक किए गए लाइव आँकड़े।",
+    reset: "रीसेट",
+    empty: "अपने लाइव आँकड़े देखने के लिए पूछें टैब पर कोई प्रश्न पूछें।",
+    asked: "पूछे गए प्रश्न",
+    verified: "सत्यापित",
+    amended: "संशोधित",
+    refused: "अस्वीकृत",
+    citations: "उद्धरण",
+    avgTime: "औसत समय",
+    liveMode: "लाइव Gemini",
+    offlineMode: "ऑफ़लाइन फ़ॉलबैक",
+  },
+  TA: {
+    sectionTitle: "உங்கள் அமர்வு புள்ளிவிவரங்கள்",
+    sectionSubtitle: "இந்தச் சாதனத்தில் உள்ளூரில் கண்காணிக்கப்படும் நேரலை அளவுகள்.",
+    reset: "மீட்டமை",
+    empty: "உங்கள் நேரலை புள்ளிவிவரங்களைப் பார்க்க கேள் தாவலில் ஒரு கேள்வி கேளுங்கள்.",
+    asked: "கேட்கப்பட்ட கேள்விகள்",
+    verified: "சரிபார்க்கப்பட்டது",
+    amended: "திருத்தப்பட்டது",
+    refused: "மறுக்கப்பட்டது",
+    citations: "மேற்கோள்கள்",
+    avgTime: "சராசரி நேரம்",
+    liveMode: "நேரலை Gemini",
+    offlineMode: "ஆஃப்லைன் மாற்று",
+  },
+  KN: {
+    sectionTitle: "ನಿಮ್ಮ ಸೆಷನ್ ಅಂಕಿಅಂಶಗಳು",
+    sectionSubtitle: "ಈ ಸಾಧನದಲ್ಲಿ ಸ್ಥಳೀಯವಾಗಿ ಟ್ರ್ಯಾಕ್ ಮಾಡಲಾದ ಲೈವ್ ವಿವರಗಳು.",
+    reset: "ಮರುಹೊಂದಿಸಿ",
+    empty: "ನಿಮ್ಮ ಲೈವ್ ಅಂಕಿಅಂಶಗಳನ್ನು ನೋಡಲು ಕೇಳಿ ಟ್ಯಾಬ್‌ನಲ್ಲಿ ಒಂದು ಪ್ರಶ್ನೆ ಕೇಳಿ.",
+    asked: "ಕೇಳಿದ ಪ್ರಶ್ನೆಗಳು",
+    verified: "ಪರಿಶೀಲಿಸಲಾಗಿದೆ",
+    amended: "ತಿದ್ದುಪಡಿಯಾಗಿದೆ",
+    refused: "ನಿರಾಕರಿಸಲಾಗಿದೆ",
+    citations: "ಉಲ್ಲೇಖಗಳು",
+    avgTime: "ಸರಾಸರಿ ಸಮಯ",
+    liveMode: "ಲೈವ್ Gemini",
+    offlineMode: "ಆಫ್‌ಲೈನ್ ಪರ್ಯಾಯ",
+  },
+};
+
 export function ProofView({ onNavigateAsk, lang = "EN" }: ProofViewProps) {
   const pc = PROOF_COPY[lang];
+  const sc = SESSION_STATS_COPY[lang];
+  const [userStats, setUserStats] = useState<UserSessionStats>(() =>
+    typeof window !== "undefined" ? loadUserStats() : {
+      totalQuestions: 0,
+      verifiedCount: 0,
+      amendedCount: 0,
+      refusedCount: 0,
+      totalCitations: 0,
+      totalResponseMs: 0,
+      liveCount: 0,
+      offlineCount: 0,
+    },
+  );
   const [metrics, setMetrics] = useState<EvalMetrics | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -475,6 +578,80 @@ export function ProofView({ onNavigateAsk, lang = "EN" }: ProofViewProps) {
                 );
               })}
             </div>
+
+            {/* Your Session Stats (local browser/device) */}
+            <section
+              aria-label={sc.sectionTitle}
+              className="rounded-[var(--radius-card)] border border-border bg-card p-4 sm:p-5"
+            >
+              <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-[15px] font-semibold text-foreground">
+                    {sc.sectionTitle}
+                  </h2>
+                  <p className="text-[12px] text-muted-foreground">
+                    {sc.sectionSubtitle}
+                  </p>
+                </div>
+                {userStats.totalQuestions > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      resetUserStats();
+                      setUserStats(loadUserStats());
+                    }}
+                    className="rounded-[var(--radius-control)] border border-border bg-background px-2.5 py-1 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  >
+                    {sc.reset}
+                  </button>
+                )}
+              </div>
+
+              {userStats.totalQuestions === 0 ? (
+                <p className="rounded-[var(--radius-control)] border border-dashed border-border bg-muted/25 px-4 py-5 text-center text-[13px] text-muted-foreground">
+                  {sc.empty}
+                </p>
+              ) : (
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+                  <div className="rounded-[var(--radius-control)] border border-border bg-muted/35 p-3">
+                    <span className="text-[11px] font-medium text-muted-foreground">{sc.asked}</span>
+                    <p className="mt-1 text-[20px] font-semibold tabular-nums text-foreground">
+                      {userStats.totalQuestions}
+                    </p>
+                  </div>
+                  <div className="rounded-[var(--radius-control)] border border-border bg-muted/35 p-3">
+                    <span className="text-[11px] font-medium text-muted-foreground">{sc.verified} / {sc.amended}</span>
+                    <p className="mt-1 text-[20px] font-semibold tabular-nums text-status-verified">
+                      {userStats.verifiedCount} / {userStats.amendedCount}
+                    </p>
+                  </div>
+                  <div className="rounded-[var(--radius-control)] border border-border bg-muted/35 p-3">
+                    <span className="text-[11px] font-medium text-muted-foreground">{sc.refused}</span>
+                    <p className="mt-1 text-[20px] font-semibold tabular-nums text-foreground">
+                      {userStats.refusedCount}
+                    </p>
+                  </div>
+                  <div className="rounded-[var(--radius-control)] border border-border bg-muted/35 p-3">
+                    <span className="text-[11px] font-medium text-muted-foreground">{sc.citations}</span>
+                    <p className="mt-1 text-[20px] font-semibold tabular-nums text-foreground">
+                      {userStats.totalCitations}
+                    </p>
+                  </div>
+                  <div className="rounded-[var(--radius-control)] border border-border bg-muted/35 p-3">
+                    <span className="text-[11px] font-medium text-muted-foreground">{sc.avgTime}</span>
+                    <p className="mt-1 text-[20px] font-semibold tabular-nums text-foreground">
+                      {Math.round(userStats.totalResponseMs / userStats.totalQuestions)}ms
+                    </p>
+                  </div>
+                  <div className="rounded-[var(--radius-control)] border border-border bg-muted/35 p-3">
+                    <span className="text-[11px] font-medium text-muted-foreground">{sc.liveMode} / {sc.offlineMode}</span>
+                    <p className="mt-1 text-[20px] font-semibold tabular-nums text-foreground">
+                      {userStats.liveCount} / {userStats.offlineCount}
+                    </p>
+                  </div>
+                </div>
+              )}
+            </section>
 
             {/* 4-step Method diagram */}
             <section className="rounded-[var(--radius-card)] border border-border bg-card p-4 sm:p-5">
