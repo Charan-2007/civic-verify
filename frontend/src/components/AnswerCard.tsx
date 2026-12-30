@@ -178,7 +178,7 @@ export function AnswerCard({
       initial={{ opacity: 0, y: 8, scale: 0.99 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
-      className="flex flex-col gap-5 rounded-[var(--radius-card)] border border-border bg-card p-4 shadow-[var(--shadow-card)] sm:p-6"
+      className="cv-glass flex flex-col gap-4 rounded-[var(--radius-card)] border border-border p-4 shadow-[var(--shadow-card)] sm:p-5"
     >
       {/* 1. Status banner */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3.5">
@@ -202,6 +202,11 @@ export function AnswerCard({
               className="inline-flex items-center gap-1 rounded-[var(--radius-control)] border border-status-amended-border bg-status-amended-bg px-2 py-0.5 text-[12px] font-semibold text-status-amended"
             >
               Offline mode
+            </span>
+          )}
+          {response.citations.length > 0 && (
+            <span className="inline-flex items-center rounded-[var(--radius-control)] border border-border bg-muted/50 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+              Demo data
             </span>
           )}
         </div>
@@ -240,13 +245,13 @@ export function AnswerCard({
       {showTimeline && (
         <section
           aria-label={t.amendedTimelineTitle}
-          className="rounded-[var(--radius-card)] border border-status-amended-border bg-status-amended-bg/45 p-4"
+          className="rounded-[var(--radius-control)] bg-status-amended-bg/35 p-3.5"
         >
-          <h3 className="mb-3 text-[12px] font-semibold uppercase tracking-wider text-status-amended">
+          <h3 className="mb-2.5 text-[12px] font-semibold uppercase tracking-wider text-status-amended">
             {t.amendedTimelineTitle}
           </h3>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_auto_1fr] md:items-center">
-            <div className="rounded-[var(--radius-control)] border border-status-superseded-border bg-card/80 p-3">
+          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-[1fr_auto_1fr] md:items-center">
+            <div className="rounded-[var(--radius-control)] border border-status-superseded-border/70 bg-card/90 p-3 transition-[background-color,border-color] duration-200">
               <div className="mb-1.5 flex items-center justify-between gap-2">
                 <DocStatusBadge status="superseded" label={t.supersededLabel} />
                 <span className="text-[12px] tabular-nums text-muted-foreground">
@@ -265,7 +270,7 @@ export function AnswerCard({
               <ArrowRight className="h-4 w-4 rotate-90 md:rotate-0" />
             </div>
 
-            <div className="rounded-[var(--radius-control)] border border-status-verified-border bg-card p-3">
+            <div className="rounded-[var(--radius-control)] border border-status-verified-border/80 bg-card p-3 transition-[background-color,border-color] duration-200">
               <div className="mb-1.5 flex items-center justify-between gap-2">
                 <DocStatusBadge status="active" label={t.activeLabel} />
                 <span className="text-[12px] tabular-nums text-muted-foreground">
@@ -285,12 +290,12 @@ export function AnswerCard({
 
       {/* 3. "What you should do next" box from action_step */}
       {response.action_step && (
-        <div className="rounded-[var(--radius-card)] border border-brand-border bg-brand-muted/50 px-4 py-3.5">
-          <div className="mb-1 flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider text-brand">
+        <div className="rounded-r-[var(--radius-control)] border-l-2 border-l-brand bg-brand-muted/45 px-3.5 py-2.5">
+          <div className="mb-0.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-brand">
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t.nextStepTitle}</span>
           </div>
-          <p className="text-[15px] leading-relaxed text-foreground">
+          <p className="text-[14px] leading-relaxed text-foreground">
             {response.action_step}
           </p>
         </div>
@@ -299,7 +304,7 @@ export function AnswerCard({
       {/* 4. Source cards */}
       {response.citations.length > 0 && (
         <section aria-label={t.sourcesTitle}>
-          <h3 className="mb-2.5 text-[12px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             {t.sourcesTitle}
           </h3>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -309,8 +314,8 @@ export function AnswerCard({
                 type="button"
                 onClick={(e) => onCitationClick(idx, e.currentTarget)}
                 className={cn(
-                  "flex min-h-[76px] flex-col items-start justify-between gap-2 rounded-[var(--radius-card)] border border-border bg-muted/35 p-3 text-left",
-                  "transition-colors hover:border-brand-border hover:bg-muted/70 active:scale-[0.99]",
+                  "flex min-h-[68px] flex-col items-start justify-between gap-1.5 rounded-[var(--radius-control)] bg-muted/40 p-3 text-left",
+                  "transition-[background-color,transform] duration-200 hover:bg-muted/80 active:scale-[0.99]",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 )}
               >
@@ -339,7 +344,7 @@ export function AnswerCard({
       )}
 
       {/* 5. Verification trace (collapsed) */}
-      <div className="border-t border-border pt-4">
+      <div className="border-t border-border/70 pt-3">
         <ToolCallGroup
           label={`${t.traceLabel} · 2 checks`}
           defaultOpen={false}
@@ -387,7 +392,7 @@ export function AnswerCard({
       </div>
 
       {/* 6. Copy, share, print */}
-      <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4 print:hidden">
+      <div className="flex flex-wrap items-center gap-2 border-t border-border/70 pt-3 print:hidden">
         <button
           type="button"
           onClick={() => void handleCopyAnswer()}

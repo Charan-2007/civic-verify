@@ -37,8 +37,8 @@
 
 :root {
   color-scheme: light;
-  --font-sans: "Roboto", "Noto Sans Telugu", "Noto Sans Devanagari", "Noto Sans Tamil", "Noto Sans Kannada", system-ui, -apple-system, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --font-sans: "Plus Jakarta Sans", "Noto Sans Telugu", "Noto Sans Devanagari", "Noto Sans Tamil", "Noto Sans Kannada", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 
   /* Type scale: 13 / 15 / 17 / 22 / 32 / 44 */
   --type-13: 0.8125rem;
@@ -361,6 +361,31 @@
 
 .cv-skeleton {
   animation: cv-shimmer 1.4s ease-in-out infinite;
+}
+
+/* Subtle ambient radial mesh background & glass utilities */
+.cv-ambient-bg {
+  background-image:
+    radial-gradient(ellipse 68% 44% at 18% -6%, oklch(0.49 0.115 218 / 0.11), transparent 65%),
+    radial-gradient(ellipse 56% 40% at 84% 4%, oklch(0.52 0.11 168 / 0.08), transparent 62%);
+}
+
+.dark .cv-ambient-bg {
+  background-image:
+    radial-gradient(ellipse 70% 44% at 16% -8%, oklch(0.68 0.115 214 / 0.14), transparent 66%),
+    radial-gradient(ellipse 58% 38% at 86% 2%, oklch(0.62 0.11 168 / 0.09), transparent 62%);
+}
+
+.cv-glass {
+  background-color: color-mix(in oklch, var(--card) 78%, transparent);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.cv-glass-nav {
+  background-color: color-mix(in oklch, var(--background) 74%, transparent);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
 }
 
 @keyframes cv-popover-in {

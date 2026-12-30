@@ -1,22 +1,34 @@
 import { useEffect, useRef, useState } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertCircle,
   ArrowRight,
   ArrowUp,
   Clock,
+  CloudRain,
+  Droplets,
   FileSearch,
+  FileText,
   History,
+  Landmark,
+  ReceiptText,
   RefreshCw,
   Trash2,
   WifiOff,
   X,
 } from "lucide-react";
 import { AnswerCard } from "@/components/AnswerCard";
+import { DocStatusBadge, StatusBadge } from "@/components/ui/status-badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { StatusBadge } from "@/components/ui/status-badge";
 import { ThinkingLoader } from "@/components/ui/thinking-loader-clean";
-import { fetchHealth, queryCivic, RateLimitError } from "@/lib/api";
+import { fetchHealth, fetchQuota, queryCivic, RateLimitError } from "@/lib/api";
+import {
+  CIVIC_SERVICES,
+  GUIDE_STRINGS,
+  LOADED_CIRCULARS,
+  type LoadedCircularMeta,
+} from "@/lib/guideData";
 import { UI_STRINGS } from "@/lib/i18n";
 import { SAMPLE_QUESTIONS } from "@/lib/mockData";
 import { cn } from "@/lib/utils";
@@ -41,7 +53,7 @@ interface RecentQueryItem {
 const LANGUAGES: LangCode[] = ["EN", "TE", "HI", "TA", "KN"];
 const RECENT_STORAGE_KEY = "cv-recent-queries";
 const MAX_RECENT = 6;
-const DAILY_LIMIT = 10;
+const DAILY_LIMIT = 50;
 const MAX_QUERY_LEN = 2000;
 
 function isValidQueryResponse(val: unknown): val is QueryResponse {
@@ -109,7 +121,10 @@ export function CitizenView({
   const [isSlow, setIsSlow] = useState(false);
   const [response, setResponse] = useState<QueryResponse | null>(null);
   const [responseLang, setResponseLang] = useState<LangCode>(lang);
+  const [quotaLimit, setQuotaLimit] = useState<number>(DAILY_LIMIT);
   const [remainingQuota, setRemainingQuota] = useState<number>(DAILY_LIMIT);
+  const [resetAt, setResetAt] = useState<string | null>(null);
+  const [viewingCircular, setViewingCircular] = useState<LoadedCircularMeta | null>(null);
   const [docCount, setDocCount] = useState<number | null>(null);
   const [errorKind, setErrorKind] = useState<"server" | "offline" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -124,7 +139,7 @@ export function CitizenView({
   const t = UI_STRINGS[lang];
   const samples = SAMPLE_QUESTIONS[lang];
 
-  // Fetch real coverage circular count from /api/health
+  // Fetch real coverage circular count & server-driven quota on mount
   useEffect(() => {
     let cancelled = false;
     fetchHealth()
@@ -135,6 +150,17 @@ export function CitizenView({
       })
       .catch(() => {
         // Keep graceful null fallback
+      });
+    fetchQuota()
+      .then((q) => {
+        if (!cancelled) {
+          setQuotaLimit(q.limit);
+          setRemainingQuota(q.remaining);
+          setResetAt(q.reset_at);
+        }
+      })
+      .catch(() => {
+        // Keep graceful fallback
       });
     return () => {
       cancelled = true;
@@ -162,9 +188,9 @@ export function CitizenView({
     const el = inputRef.current;
     if (!el) return;
     el.style.height = "auto";
-    const maxHeight = 144;
+    const maxHeight = 220;
     const nextHeight = Math.min(el.scrollHeight, maxHeight);
-    el.style.height = `${Math.max(48, nextHeight)}px`;
+    el.style.height = `${Math.max(68, nextHeight)}px`;
     el.style.overflowY = el.scrollHeight > maxHeight ? "auto" : "hidden";
   }, [question]);
 
@@ -230,6 +256,7 @@ export function CitizenView({
     } catch (err) {
       if (err instanceof RateLimitError) {
         setRemainingQuota(err.remainingQuota);
+        if (err.resetAt) setResetAt(err.resetAt);
         setRateLimited(err.message);
       } else if (err instanceof TypeError) {
         setErrorKind("offline");
@@ -289,7 +316,6 @@ export function CitizenView({
     }
   };
 
-  const quotaRatio = Math.max(0, Math.min(1, remainingQuota / DAILY_LIMIT));
   const showEmptyHero = !response && !loading && !error && !rateLimited;
 
   return (
@@ -313,10 +339,11 @@ export function CitizenView({
 
       {/* Centered Composer (20px radius) */}
       <form
+        data-tour="composer"
         onSubmit={handleSubmit}
         className={cn(
-          "overflow-hidden rounded-[var(--radius-composer)] border border-input bg-card shadow-[var(--shadow-composer)] transition-colors",
-          "hover:border-muted-foreground/45 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20",
+          "cv-glass overflow-hidden rounded-[var(--radius-composer)] border border-input/90 shadow-[var(--shadow-composer)]",
+          "transition-[border-color,box-shadow] duration-200 hover:border-muted-foreground/45 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20",
         )}
       >
         <div className="flex items-end gap-2 p-2.5 sm:p-3">
@@ -329,7 +356,7 @@ export function CitizenView({
             onKeyDown={handleKeyDown}
             placeholder={t.placeholder}
             aria-label={t.placeholder}
-            className="min-h-[64px] sm:min-h-[52px] max-h-36 flex-1 resize-none overflow-hidden bg-transparent px-2.5 py-2.5 text-[15px] text-foreground placeholder:text-muted-foreground focus:outline-none"
+            className="min-h-[72px] sm:min-h-[68px] max-h-40 flex-1 resize-none overflow-hidden bg-transparent px-2.5 py-2.5 text-[15px] leading-[1.65] text-foreground placeholder:text-muted-foreground focus:outline-none"
           />
 
           <div className="flex shrink-0 items-center gap-1 pb-0.5">
@@ -403,36 +430,39 @@ export function CitizenView({
           </nav>
 
           <div className="flex items-center gap-3 text-[12px] text-muted-foreground">
-            <span className="hidden sm:inline">{t.shortcutHint}</span>
-            <div className="flex items-center gap-2" aria-label={t.quotaLabel(remainingQuota, DAILY_LIMIT)}>
+            <span className="hidden font-mono text-[11px] opacity-80 sm:inline">Ctrl+Enter · /</span>
+            <div className="flex items-center gap-2" aria-label={t.quotaLabel(remainingQuota, quotaLimit)}>
               <div className="h-1.5 w-14 overflow-hidden rounded-full bg-border" aria-hidden="true">
                 <div
                   className={cn(
                     "h-full rounded-full transition-transform duration-300 origin-left",
                     remainingQuota > 2 ? "bg-brand" : "bg-status-amended",
                   )}
-                  style={{ transform: `scaleX(${quotaRatio})` }}
+                  style={{ transform: `scaleX(${quotaLimit > 0 ? Math.max(0, Math.min(1, remainingQuota / quotaLimit)) : 0})` }}
                 />
               </div>
               <span className="tabular-nums font-medium text-foreground">
-                {t.quotaLabel(remainingQuota, DAILY_LIMIT)}
+                {t.quotaLabel(remainingQuota, quotaLimit)}
               </span>
             </div>
           </div>
         </div>
       </form>
 
-      {/* Three typed sample cards — full text visible (no truncation) */}
+      {/* Three typed sample cards — staggered fade-in & tactile hover lift */}
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3" aria-label={t.samplesLabel}>
-        {samples.map((sample) => (
-          <button
+        {samples.map((sample, idx) => (
+          <motion.button
             key={`${lang}-${sample.kind}`}
             type="button"
             disabled={loading}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.22, delay: idx * 0.04, ease: [0.23, 1, 0.32, 1] }}
             onClick={() => void submitQuery(sample.question)}
             className={cn(
-              "flex min-h-[96px] flex-col items-start justify-between gap-2.5 rounded-[var(--radius-card)] border border-border bg-card/85 p-3.5 text-left",
-              "transition-colors hover:border-brand-border hover:bg-muted/60 active:scale-[0.98]",
+              "cv-glass flex min-h-[96px] flex-col items-start justify-between gap-2.5 rounded-[var(--radius-card)] border border-border p-3.5 text-left",
+              "transition-[background-color,border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-brand-border hover:bg-muted/60 active:translate-y-0 active:scale-[0.985]",
               "disabled:cursor-not-allowed disabled:opacity-50",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             )}
@@ -445,7 +475,7 @@ export function CitizenView({
             <span className="text-[13px] leading-snug text-foreground">
               {sample.question}
             </span>
-          </button>
+          </motion.button>
         ))}
       </div>
 
@@ -499,13 +529,28 @@ export function CitizenView({
               exit={{ opacity: 0 }}
               transition={{ duration: 0.18 }}
               role="alert"
-              className="flex items-start gap-3 rounded-[var(--radius-card)] border border-status-amended-border bg-status-amended-bg p-4 text-[13px] text-status-amended"
+              className="flex flex-wrap items-start justify-between gap-3 rounded-[var(--radius-card)] border border-status-amended-border bg-status-amended-bg p-4 text-[13px] text-status-amended"
             >
-              <Clock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <div className="flex flex-col gap-1">
-                <span className="font-semibold">{t.rateLimitTitle(DAILY_LIMIT)}</span>
-                <span className="leading-relaxed opacity-90">{rateLimited}</span>
+              <div className="flex items-start gap-3">
+                <Clock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <div className="flex flex-col gap-1">
+                  <span className="font-semibold">{t.rateLimitTitle(quotaLimit)}</span>
+                  <span className="leading-relaxed opacity-90">
+                    {rateLimited}
+                    {resetAt ? ` (Resets ${new Date(resetAt).toLocaleString()})` : ""}
+                  </span>
+                </div>
               </div>
+              {submittedQuestion && (
+                <button
+                  type="button"
+                  onClick={() => void submitQuery(submittedQuestion)}
+                  className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-[var(--radius-control)] border border-status-amended-border bg-card px-3 text-[12px] font-medium text-foreground hover:bg-muted"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{t.retry}</span>
+                </button>
+              )}
             </motion.div>
           )}
 
@@ -562,9 +607,212 @@ export function CitizenView({
         </AnimatePresence>
       </div>
 
-      {/* How we verify strip + Coverage note (empty state) */}
+      {/* Browse civic services + Loaded Circulars (empty state) */}
       {showEmptyHero && (
-        <div className="flex flex-col gap-3 pt-1">
+        <div className="flex flex-col gap-6 pt-2">
+          {/* Browse civic services */}
+          <section aria-label={GUIDE_STRINGS[lang].browseTitle} className="flex flex-col gap-3">
+            <div className="flex flex-col gap-0.5">
+              <h2 className="text-[15px] font-semibold tracking-tight text-foreground">
+                {GUIDE_STRINGS[lang].browseTitle}
+              </h2>
+              <p className="text-[13px] text-muted-foreground">
+                {GUIDE_STRINGS[lang].browseSubtitle}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              {CIVIC_SERVICES[lang].map((svc, idx) => {
+                const SvcIcon =
+                  svc.id === "property_tax"
+                    ? Landmark
+                    : svc.id === "water_borewell"
+                      ? Droplets
+                      : svc.id === "rainwater"
+                        ? CloudRain
+                        : ReceiptText;
+                return (
+                  <motion.button
+                    key={`${lang}-${svc.id}`}
+                    type="button"
+                    disabled={loading}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{
+                      duration: 0.24,
+                      delay: 0.08 + idx * 0.04,
+                      ease: [0.23, 1, 0.32, 1],
+                    }}
+                    onClick={() => void submitQuery(svc.query)}
+                    className={cn(
+                      "cv-glass group flex min-h-[74px] items-start gap-3 rounded-[var(--radius-card)] border border-border p-3.5 text-left",
+                      "transition-[background-color,border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-brand-border hover:bg-muted/55 active:translate-y-0 active:scale-[0.99]",
+                      "disabled:cursor-not-allowed disabled:opacity-50",
+                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    )}
+                  >
+                    <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-brand-border/70 bg-brand-muted/60 text-brand transition-colors duration-200 group-hover:bg-brand-muted">
+                      <SvcIcon className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[14px] font-semibold text-foreground">
+                        {svc.title}
+                      </span>
+                      <span className="mt-0.5 block text-[12px] leading-snug text-muted-foreground">
+                        {svc.subtitle}
+                      </span>
+                    </span>
+                  </motion.button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Loaded Circulars & Policy Updates strip */}
+          <section
+            aria-label={GUIDE_STRINGS[lang].circularsTitle}
+            className="cv-glass rounded-[var(--radius-card)] border border-border p-3.5 sm:p-4"
+          >
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="flex items-center gap-1.5 text-[14px] font-semibold text-foreground">
+                  <FileText className="h-4 w-4 text-brand" aria-hidden="true" />
+                  <span>{GUIDE_STRINGS[lang].circularsTitle}</span>
+                </h2>
+                <p className="text-[12px] text-muted-foreground">
+                  {GUIDE_STRINGS[lang].circularsSubtitle}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center rounded-full border border-border bg-muted/50 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                  Demo data
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/50 px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground">
+                  <FileSearch className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                  <span>{GUIDE_STRINGS[lang].circularCountLabel(docCount ?? LOADED_CIRCULARS.length)}</span>
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              {LOADED_CIRCULARS.map((c) => (
+                <div
+                  key={c.code}
+                  className="flex flex-col justify-between gap-2 rounded-[var(--radius-control)] border border-border/60 bg-muted/35 p-3 transition-colors duration-200 hover:bg-muted/55"
+                >
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex w-full items-center justify-between gap-2">
+                      <code className="font-mono text-[11px] font-medium text-brand">
+                        {c.code}
+                      </code>
+                      <DocStatusBadge
+                        status={c.status}
+                        label={c.status === "active" ? t.activeLabel : t.supersededLabel}
+                      />
+                    </div>
+                    <p className="text-[13px] font-semibold leading-snug text-foreground">
+                      {c.title}
+                    </p>
+                    <p className="text-[12px] leading-relaxed text-muted-foreground">
+                      {c.summary[lang]}
+                    </p>
+                    <span className="text-[11px] tabular-nums text-muted-foreground/85">
+                      {GUIDE_STRINGS[lang].effectivePrefix} {c.effectiveDate}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 border-t border-border/50 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setViewingCircular(c)}
+                      className="min-h-[32px] rounded-[var(--radius-control)] border border-border bg-card/80 px-2.5 text-[12px] font-medium text-foreground transition-[background-color,transform] duration-150 hover:bg-muted active:scale-[0.98]"
+                    >
+                      View circular
+                    </button>
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => void submitQuery(c.query[lang])}
+                      className="min-h-[32px] rounded-[var(--radius-control)] px-2.5 text-[12px] font-medium text-brand transition-[background-color,transform] duration-150 hover:bg-brand-muted/70 active:scale-[0.98] disabled:opacity-50"
+                    >
+                      {c.status === "superseded" ? "Compare with active rule" : "Ask about this"}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* F2: Circular detail modal */}
+            <Dialog.Root
+              open={viewingCircular !== null}
+              onOpenChange={(open) => {
+                if (!open) setViewingCircular(null);
+              }}
+            >
+              <Dialog.Portal>
+                <Dialog.Overlay className="fixed inset-0 z-50 bg-background/50 backdrop-blur-md" />
+                <Dialog.Content className="cv-glass fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-[var(--radius-composer)] border border-border p-5 text-foreground shadow-[var(--shadow-floating)] focus:outline-none">
+                  {viewingCircular && (
+                    <>
+                      <div className="flex items-center justify-between gap-2">
+                        <code className="font-mono text-[12px] font-medium text-brand">
+                          {viewingCircular.code}
+                        </code>
+                        <button
+                          type="button"
+                          onClick={() => setViewingCircular(null)}
+                          aria-label="Close circular details"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+                        >
+                          <X className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </div>
+                      <Dialog.Title className="mt-2 text-[17px] font-semibold text-foreground">
+                        {viewingCircular.title}
+                      </Dialog.Title>
+                      <div className="mt-2 flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
+                        <DocStatusBadge
+                          status={viewingCircular.status}
+                          label={viewingCircular.status === "active" ? t.activeLabel : t.supersededLabel}
+                        />
+                        <span className="tabular-nums">
+                          {GUIDE_STRINGS[lang].effectivePrefix} {viewingCircular.effectiveDate}
+                        </span>
+                        <span className="rounded border border-border bg-muted/50 px-1.5 py-0.5 text-[11px]">
+                          Demo data
+                        </span>
+                      </div>
+                      <Dialog.Description className="mt-3 text-[14px] leading-relaxed text-muted-foreground">
+                        {viewingCircular.summary[lang]}
+                      </Dialog.Description>
+                      <div className="mt-5 flex items-center justify-end gap-2 border-t border-border/60 pt-3.5">
+                        <button
+                          type="button"
+                          onClick={() => setViewingCircular(null)}
+                          className="min-h-[36px] rounded-[var(--radius-control)] border border-border bg-card px-3 text-[13px] font-medium text-foreground hover:bg-muted"
+                        >
+                          Close
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const q = viewingCircular.query[lang];
+                            setViewingCircular(null);
+                            void submitQuery(q);
+                          }}
+                          className="min-h-[36px] rounded-[var(--radius-control)] bg-brand px-3.5 text-[13px] font-semibold text-brand-foreground hover:bg-brand-hover"
+                        >
+                          {viewingCircular.status === "superseded" ? "Compare with active rule" : "Ask about this"}
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </Dialog.Content>
+              </Dialog.Portal>
+            </Dialog.Root>
+          </section>
+
+          {/* How we verify strip */}
           <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1.5 text-[13px] text-muted-foreground">
             <span className="font-medium text-foreground">{t.howWeVerifyTitle}:</span>
             {t.steps.map((step, idx) => (
@@ -576,14 +824,6 @@ export function CitizenView({
               </span>
             ))}
           </div>
-
-          <p className="flex items-center justify-center gap-1.5 text-center text-[13px] text-muted-foreground">
-            <FileSearch className="h-3.5 w-3.5 shrink-0 text-brand" aria-hidden="true" />
-            <span>
-              <strong className="font-medium text-foreground">{t.coverageTitle}:</strong>{" "}
-              {t.coverageBody(docCount)}
-            </span>
-          </p>
         </div>
       )}
 
@@ -604,9 +844,9 @@ export function CitizenView({
               type="button"
               onClick={handleClearHistory}
               className={cn(
-                "inline-flex min-h-[36px] items-center gap-1 rounded-[var(--radius-control)] px-2.5 text-[12px] font-medium text-muted-foreground",
-                "transition-colors hover:bg-muted hover:text-foreground active:scale-[0.98]",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-rose-500/25 px-2.5 py-1 text-[12px] font-medium text-rose-500 dark:text-rose-400",
+                "transition-[background-color,border-color,color,transform] duration-200 hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-300 active:scale-[0.98]",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/50",
               )}
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />

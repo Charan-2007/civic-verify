@@ -15,7 +15,7 @@ const PopoverContent = React.forwardRef<
       align={align}
       sideOffset={sideOffset}
       className={cn(
-        "z-50 w-auto rounded-xl border border-border bg-popover p-0 text-popover-foreground shadow-lg outline-none",
+        "cv-glass z-50 w-auto rounded-xl border border-border p-0 text-popover-foreground shadow-[var(--shadow-floating)] outline-none",
         "origin-[var(--radix-popover-content-transform-origin)]",
         "cv-popover-in",
         className,

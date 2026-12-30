@@ -3,7 +3,7 @@ import logging
 import time
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import AsyncGenerator
 
@@ -29,6 +29,7 @@ from app.schemas import (
     LoginRequest,
     QueryRequest,
     QueryResponse,
+    QuotaResponse,
     TokenResponse,
 )
 from app.vector_store import vector_store
@@ -130,6 +131,25 @@ def _fresh_queries_today(db: Session, ip_address: str) -> int:
     return int(count or 0)
 
 
+def _next_reset_iso() -> str:
+    tomorrow = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+    return tomorrow.isoformat()
+
+
+@app.get("/api/quota", response_model=QuotaResponse)
+def get_quota(request: Request, db: Session = Depends(get_db)) -> QuotaResponse:
+    ip = _client_ip(request)
+    used = _fresh_queries_today(db, ip)
+    limit = settings.DAILY_QUERY_LIMIT
+    remaining = max(0, limit - used)
+    return QuotaResponse(
+        limit=limit,
+        used=used,
+        remaining=remaining,
+        reset_at=_next_reset_iso(),
+    )
+
+
 @app.get("/api/health", response_model=HealthResponse)
 async def health_check(db: Session = Depends(get_db)) -> HealthResponse:
     doc_count: int | None = None
@@ -189,14 +209,17 @@ async def query_circulars(
 
     # Enforce daily fresh AI query limit per IP
     if used_today >= settings.DAILY_QUERY_LIMIT:
+        reset_at = _next_reset_iso()
         return JSONResponse(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             content={
                 "detail": (
                     f"Daily limit of {settings.DAILY_QUERY_LIMIT} fresh queries reached for your IP. "
-                    "Repeat questions are still free from cache."
+                    f"Quota resets at {reset_at}. Repeat questions are still free from cache."
                 ),
                 "remaining_quota": 0,
+                "limit": settings.DAILY_QUERY_LIMIT,
+                "reset_at": reset_at,
             },
         )
 

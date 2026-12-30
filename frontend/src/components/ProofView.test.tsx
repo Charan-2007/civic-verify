@@ -82,13 +82,13 @@ describe("ProofView real evaluation states", () => {
     expect(screen.getByText("90.0%")).toBeTruthy();
     expect(screen.getByText("offline-deterministic")).toBeTruthy();
 
-    // Expand failed row to inspect expected vs actual
-    fireEvent.click(screen.getByText("CL-01"));
-    expect(screen.getByText("insufficient_evidence")).toBeTruthy();
+    // Expand failed row to inspect expected vs actual using accessible Details button
+    fireEvent.click(screen.getByRole("button", { name: "Details for CL-01" }));
+    expect(screen.getAllByText("insufficient_evidence").length).toBeGreaterThan(0);
 
     // Filter to failed only
     fireEvent.click(screen.getByRole("button", { name: "failed" }));
     expect(screen.queryByText("A-01")).toBeNull();
-    expect(screen.getByText("CL-01")).toBeTruthy();
+    expect(screen.getAllByText("CL-01").length).toBeGreaterThan(0);
   });
 });

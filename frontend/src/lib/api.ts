@@ -11,6 +11,7 @@ import type {
   LangCode,
   LoginResponse,
   QueryResponse,
+  QuotaStatus,
   UploadDocumentPayload,
 } from "@/types/api";
 
@@ -19,11 +20,13 @@ const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
 
 export class RateLimitError extends Error {
   public readonly remainingQuota: number;
+  public readonly resetAt: string | null;
 
-  constructor(message: string, remainingQuota = 0) {
+  constructor(message: string, remainingQuota = 0, resetAt: string | null = null) {
     super(message);
     this.name = "RateLimitError";
     this.remainingQuota = remainingQuota;
+    this.resetAt = resetAt;
   }
 }
 
@@ -65,11 +68,16 @@ export async function queryCivic(question: string, lang: LangCode): Promise<Quer
   });
 
   if (res.status === 429) {
-    const detail = await parseErrorDetail(
-      res,
-      "Daily query limit reached. Please try again tomorrow.",
-    );
-    throw new RateLimitError(detail, 0);
+    let detail = "Daily query limit reached. Repeat questions from cache still work.";
+    let resetAt: string | null = null;
+    try {
+      const data = await res.json();
+      if (typeof data?.detail === "string") detail = data.detail;
+      if (typeof data?.reset_at === "string") resetAt = data.reset_at;
+    } catch {
+      // Ignore non-JSON error body
+    }
+    throw new RateLimitError(detail, 0, resetAt);
   }
 
   if (!res.ok) {
@@ -177,6 +185,25 @@ export async function fetchEvalMetrics(): Promise<EvalMetrics> {
   }
 
   return (await res.json()) as EvalMetrics;
+}
+
+export async function fetchQuota(): Promise<QuotaStatus> {
+  if (USE_MOCK) {
+    return {
+      limit: 50,
+      used: 0,
+      remaining: 50,
+      reset_at: new Date(Date.now() + 86_400_000).toISOString(),
+    };
+  }
+
+  const res = await fetch(`${API_BASE}/api/quota`);
+  if (!res.ok) {
+    const detail = await parseErrorDetail(res, "Quota check failed.");
+    throw new ApiError(detail, res.status);
+  }
+
+  return (await res.json()) as QuotaStatus;
 }
 
 export async function fetchHealth(): Promise<HealthStatus> {

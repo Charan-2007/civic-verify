@@ -104,3 +104,10 @@ export interface HealthStatus {
   doc_count?: number | null;
   active_doc_count?: number | null;
 }
+
+export interface QuotaStatus {
+  limit: number;
+  used: number;
+  remaining: number;
+  reset_at: string;
+}

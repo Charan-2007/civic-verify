@@ -3,6 +3,7 @@ import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { CitizenView } from "@/components/CitizenView";
 import { EvidencePanel } from "@/components/EvidencePanel";
 import { Header, type AppTab } from "@/components/Header";
+import { OnboardingGuide } from "@/components/OnboardingGuide";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToastProvider } from "@/components/ui/toast";
 import type { Citation, LangCode } from "@/types/api";
@@ -54,7 +55,26 @@ function App() {
   const [theme, setTheme] = useState<"dark" | "light">(getInitialTheme);
   const [citations, setCitations] = useState<Citation[]>([]);
   const [activeCitationIdx, setActiveCitationIdx] = useState<number | null>(null);
+  const [guideOpen, setGuideOpen] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return window.localStorage.getItem("cv-guide-seen") !== "1";
+    } catch {
+      return false;
+    }
+  });
   const citationTriggerRef = useRef<HTMLElement | null>(null);
+
+  const handleGuideChange = useCallback((open: boolean) => {
+    setGuideOpen(open);
+    if (!open) {
+      try {
+        window.localStorage.setItem("cv-guide-seen", "1");
+      } catch {
+        // Ignore storage restrictions
+      }
+    }
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -101,12 +121,14 @@ function App() {
   return (
     <MotionConfig reducedMotion="user">
       <ToastProvider>
-        <div className="flex min-h-[100dvh] flex-col bg-background text-foreground">
+        <div className="cv-ambient-bg flex min-h-[100dvh] flex-col bg-background text-foreground">
           <Header
             activeTab={activeTab}
             onTabChange={handleTabChange}
             theme={theme}
             onToggleTheme={handleToggleTheme}
+            lang={lang}
+            onOpenGuide={() => handleGuideChange(true)}
           />
 
           <main className="flex-1 pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">
@@ -170,6 +192,13 @@ function App() {
             onSelectIndex={setActiveCitationIdx}
             lang={lang}
             returnFocusRef={citationTriggerRef}
+          />
+
+          <OnboardingGuide
+            open={guideOpen}
+            onOpenChange={handleGuideChange}
+            lang={lang}
+            onLangChange={setLang}
           />
         </div>
       </ToastProvider>

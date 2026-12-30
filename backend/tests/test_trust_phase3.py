@@ -299,44 +299,45 @@ def test_cache_isolation_invalidation_and_quota_429(
     tmp_env: TestClient,
     admin_headers: dict[str, str],
 ):
-    # First query uses 1 quota unit
-    r1 = tmp_env.post("/api/query", json={"query": "early-bird property tax rebate", "lang": "EN"})
-    assert r1.status_code == 200
-    assert r1.json()["cached"] is False
-    rem_after_first = r1.json()["remaining_quota"]
+    with patch.object(settings, "DAILY_QUERY_LIMIT", 10):
+        # First query uses 1 quota unit
+        r1 = tmp_env.post("/api/query", json={"query": "early-bird property tax rebate", "lang": "EN"})
+        assert r1.status_code == 200
+        assert r1.json()["cached"] is False
+        rem_after_first = r1.json()["remaining_quota"]
 
-    # Repeat EN query hits cache -> does NOT consume quota
-    r2 = tmp_env.post("/api/query", json={"query": "early-bird property tax rebate", "lang": "EN"})
-    assert r2.status_code == 200
-    assert r2.json()["cached"] is True
-    assert r2.json()["remaining_quota"] == rem_after_first
+        # Repeat EN query hits cache -> does NOT consume quota
+        r2 = tmp_env.post("/api/query", json={"query": "early-bird property tax rebate", "lang": "EN"})
+        assert r2.status_code == 200
+        assert r2.json()["cached"] is True
+        assert r2.json()["remaining_quota"] == rem_after_first
 
-    # Same question in HI does NOT share EN cache entry
-    r_hi = tmp_env.post("/api/query", json={"query": "early-bird property tax rebate", "lang": "HI"})
-    assert r_hi.status_code == 200
-    assert r_hi.json()["cached"] is False
+        # Same question in HI does NOT share EN cache entry
+        r_hi = tmp_env.post("/api/query", json={"query": "early-bird property tax rebate", "lang": "HI"})
+        assert r_hi.status_code == 200
+        assert r_hi.json()["cached"] is False
 
-    # Upload invalidates cache
-    pdf = _make_pdf_bytes("Section 1.1: New municipal sanitation rule for residential waste.")
-    up = tmp_env.post(
-        "/api/admin/documents",
-        headers=admin_headers,
-        data={"title": "Sanitation Rule 2026", "effective_date": "2026-01-05", "relation_type": "none"},
-        files={"file": ("san.pdf", pdf, "application/pdf")},
-    )
-    assert up.status_code == 201
-    r3 = tmp_env.post("/api/query", json={"query": "early-bird property tax rebate", "lang": "EN"})
-    assert r3.status_code == 200
-    assert r3.json()["cached"] is False
+        # Upload invalidates cache
+        pdf = _make_pdf_bytes("Section 1.1: New municipal sanitation rule for residential waste.")
+        up = tmp_env.post(
+            "/api/admin/documents",
+            headers=admin_headers,
+            data={"title": "Sanitation Rule 2026", "effective_date": "2026-01-05", "relation_type": "none"},
+            files={"file": ("san.pdf", pdf, "application/pdf")},
+        )
+        assert up.status_code == 201
+        r3 = tmp_env.post("/api/query", json={"query": "early-bird property tax rebate", "lang": "EN"})
+        assert r3.status_code == 200
+        assert r3.json()["cached"] is False
 
-    # Hit daily limit (11th fresh query returns 429)
-    for i in range(15):
-        resp = tmp_env.post("/api/query", json={"query": f"unique query {i} tax", "lang": "EN"})
-        if resp.status_code == 429:
-            assert resp.json()["remaining_quota"] == 0
-            break
-    else:
-        pytest.fail("Expected HTTP 429 after exceeding DAILY_QUERY_LIMIT")
+        # Hit daily limit (11th fresh query returns 429)
+        for i in range(15):
+            resp = tmp_env.post("/api/query", json={"query": f"unique query {i} tax", "lang": "EN"})
+            if resp.status_code == 429:
+                assert resp.json()["remaining_quota"] == 0
+                break
+        else:
+            pytest.fail("Expected HTTP 429 after exceeding DAILY_QUERY_LIMIT")
 
 
 def test_admin_auth_rejects_missing_wrong_expired_and_rate_limits_login(tmp_env: TestClient):

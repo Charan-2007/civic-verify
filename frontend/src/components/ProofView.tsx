@@ -251,13 +251,13 @@ export function ProofView({ onNavigateAsk }: ProofViewProps) {
               {metrics.mode && (
                 <span
                   className={cn(
-                    "inline-flex items-center rounded-full border px-2 py-0.5 text-[12px] font-medium capitalize",
+                    "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[12px] font-medium",
                     metrics.mode === "live"
                       ? "border-status-verified-border bg-status-verified-bg text-status-verified"
                       : "border-status-amended-border bg-status-amended-bg text-status-amended",
                   )}
                 >
-                  {metrics.mode} mode
+                  {metrics.mode === "live" ? "Live Gemini RAG" : "Offline keyword baseline"}
                 </span>
               )}
             </div>
@@ -397,7 +397,87 @@ export function ProofView({ onNavigateAsk }: ProofViewProps) {
                   </div>
                 </div>
 
-                <div className="overflow-x-auto">
+                {/* F4: Mobile stacked case cards (< md) */}
+                <div className="divide-y divide-border md:hidden" aria-label="Evaluation cases mobile">
+                  {filteredCases.map((row) => {
+                    const open = expandedId === row.id;
+                    return (
+                      <div key={row.id} className="flex flex-col gap-2 px-4 py-3.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-[12px] font-semibold text-muted-foreground">
+                              {row.id}
+                            </span>
+                            <span className="rounded border border-border bg-muted/50 px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                              {row.lang}
+                            </span>
+                          </div>
+                          <span
+                            className={cn(
+                              "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold",
+                              row.passed
+                                ? "border-status-verified-border bg-status-verified-bg text-status-verified"
+                                : "border-status-superseded-border bg-status-superseded-bg text-status-superseded",
+                            )}
+                          >
+                            {row.passed ? (
+                              <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                            ) : (
+                              <XCircle className="h-3 w-3" aria-hidden="true" />
+                            )}
+                            {row.passed ? "Pass" : "Fail"}
+                          </span>
+                        </div>
+                        <p className="text-[13px] font-medium leading-snug text-foreground">
+                          {row.question}
+                        </p>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] capitalize text-muted-foreground">
+                            {row.category.replace("_", " ")}
+                          </span>
+                          <button
+                            type="button"
+                            aria-expanded={open}
+                            onClick={() => setExpandedId(open ? null : row.id)}
+                            className="inline-flex min-h-[30px] items-center gap-1 rounded-[var(--radius-control)] border border-border bg-background px-2.5 text-[12px] font-medium text-foreground"
+                          >
+                            <span>Details</span>
+                            {open ? (
+                              <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                            ) : (
+                              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                            )}
+                          </button>
+                        </div>
+                        {open && (
+                          <div className="grid grid-cols-1 gap-2 rounded-[var(--radius-control)] bg-muted/35 p-3 text-[12px]">
+                            <div>
+                              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                Expected
+                              </span>
+                              <p className="font-mono text-foreground">{row.expected_status}</p>
+                            </div>
+                            <div>
+                              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                Actual
+                              </span>
+                              <p className="font-mono text-foreground">{row.actual_status}</p>
+                            </div>
+                            <div>
+                              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                Note
+                              </span>
+                              <p className="text-muted-foreground">{row.note || "—"}</p>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* F6: Desktop table with accessible named Details button */}
+                <div className="hidden overflow-x-auto md:block">
                   <table className="w-full min-w-[660px] border-collapse text-left text-[13px]">
                     <thead>
                       <tr className="border-b border-border bg-muted/40 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -413,10 +493,7 @@ export function ProofView({ onNavigateAsk }: ProofViewProps) {
                         const open = expandedId === row.id;
                         return (
                           <Fragment key={row.id}>
-                            <tr
-                              onClick={() => setExpandedId(open ? null : row.id)}
-                              className="cursor-pointer transition-colors hover:bg-muted/30"
-                            >
+                            <tr className="transition-colors hover:bg-muted/30">
                               <td className="px-4 py-3 font-mono text-[12px] text-muted-foreground sm:px-5">
                                 {row.id}
                               </td>
@@ -428,7 +505,7 @@ export function ProofView({ onNavigateAsk }: ProofViewProps) {
                               </td>
                               <td className="px-4 py-3 text-muted-foreground">{row.lang}</td>
                               <td className="px-4 py-3 text-right sm:px-5">
-                                <span className="inline-flex items-center gap-1.5">
+                                <span className="inline-flex items-center gap-2">
                                   <span
                                     className={cn(
                                       "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold",
@@ -444,11 +521,20 @@ export function ProofView({ onNavigateAsk }: ProofViewProps) {
                                     )}
                                     {row.passed ? "Pass" : "Fail"}
                                   </span>
-                                  {open ? (
-                                    <ChevronUp className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                                  ) : (
-                                    <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                                  )}
+                                  <button
+                                    type="button"
+                                    aria-expanded={open}
+                                    aria-label={`Details for ${row.id}`}
+                                    onClick={() => setExpandedId(open ? null : row.id)}
+                                    className="inline-flex min-h-[28px] items-center gap-1 rounded-[var(--radius-control)] border border-border bg-background px-2 text-[11px] font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                  >
+                                    <span>Details</span>
+                                    {open ? (
+                                      <ChevronUp className="h-3 w-3" aria-hidden="true" />
+                                    ) : (
+                                      <ChevronDown className="h-3 w-3" aria-hidden="true" />
+                                    )}
+                                  </button>
                                 </span>
                               </td>
                             </tr>

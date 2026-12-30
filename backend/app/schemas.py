@@ -111,3 +111,10 @@ class HealthResponse(BaseModel):
     gemini_configured: bool
     doc_count: int | None = None
     active_doc_count: int | None = None
+
+
+class QuotaResponse(BaseModel):
+    limit: int
+    used: int
+    remaining: int
+    reset_at: str

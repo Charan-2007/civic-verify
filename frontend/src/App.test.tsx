@@ -5,6 +5,7 @@ import App from "./App";
 describe("Theme persistence and default", () => {
   beforeEach(() => {
     window.localStorage.clear();
+    window.localStorage.setItem("cv-guide-seen", "1");
     document.documentElement.classList.add("dark");
     window.history.pushState({}, "", "/");
   });

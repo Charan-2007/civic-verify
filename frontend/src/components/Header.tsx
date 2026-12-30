@@ -1,6 +1,8 @@
 import { motion } from "framer-motion";
-import { BarChart3, Moon, Search, Shield, Sun } from "lucide-react";
+import { BarChart3, HelpCircle, Moon, Search, Shield, Sun } from "lucide-react";
+import { GUIDE_STRINGS } from "@/lib/guideData";
 import { cn } from "@/lib/utils";
+import type { LangCode } from "@/types/api";
 
 export type AppTab = "ask" | "proof" | "admin";
 
@@ -9,6 +11,8 @@ interface HeaderProps {
   onTabChange: (tab: AppTab) => void;
   theme: "dark" | "light";
   onToggleTheme: () => void;
+  lang: LangCode;
+  onOpenGuide: () => void;
 }
 
 const NAV_ITEMS: Array<{
@@ -22,15 +26,27 @@ const NAV_ITEMS: Array<{
   { id: "admin", label: "Admin", href: "/admin", icon: Shield },
 ];
 
+const NAV_LABELS: Record<LangCode, Record<AppTab, string>> = {
+  EN: { ask: "Ask", proof: "Proof", admin: "Admin" },
+  TE: { ask: "అడగండి", proof: "ఆధారాలు", admin: "అడ్మిన్" },
+  HI: { ask: "पूछें", proof: "प्रमाण", admin: "एडमिन" },
+  TA: { ask: "கேள்", proof: "ஆதாரம்", admin: "நிர்வாகம்" },
+  KN: { ask: "ಕೇಳಿ", proof: "ಪುರಾವೆ", admin: "ಆಡಳಿತ" },
+};
+
 export function Header({
   activeTab,
   onTabChange,
   theme,
   onToggleTheme,
+  lang,
+  onOpenGuide,
 }: HeaderProps) {
+  const guideLabel = GUIDE_STRINGS[lang].guideButton;
+  const navLabels = NAV_LABELS[lang];
   return (
     <>
-      <header className="sticky top-0 z-30 h-14 border-b border-border bg-background/85 backdrop-blur-md">
+      <header className="cv-glass-nav sticky top-0 z-30 h-14 border-b border-border/80">
         <div className="mx-auto flex h-full max-w-5xl items-center justify-between gap-2 px-4 sm:px-6">
           {/* Brand mark + wordmark — always navigates back to Ask */}
           <a
@@ -78,12 +94,13 @@ export function Header({
             aria-label="Primary"
             className="hidden items-center rounded-[var(--radius-control)] border border-border bg-muted/60 p-0.5 md:flex"
           >
-            {NAV_ITEMS.map(({ id, label, href, icon: Icon }) => {
+            {NAV_ITEMS.map(({ id, href, icon: Icon }) => {
               const active = activeTab === id;
               return (
                 <a
                   key={id}
                   href={href}
+                  data-tour={id === "ask" ? undefined : id}
                   onClick={(e) => {
                     e.preventDefault();
                     onTabChange(id);
@@ -113,45 +130,63 @@ export function Header({
                     )}
                     aria-hidden="true"
                   />
-                  <span className="relative z-10">{label}</span>
+                  <span className="relative z-10">{navLabels[id]}</span>
                 </a>
               );
             })}
           </nav>
 
-          {/* Theme toggle — 44px touch target */}
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-            title={theme === "dark" ? "Light mode" : "Dark mode"}
-            className={cn(
-              "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-transparent text-muted-foreground",
-              "transition-colors duration-150 hover:border-border hover:bg-muted/70 hover:text-foreground",
-              "active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            )}
-          >
-            {theme === "dark" ? (
-              <Sun className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <Moon className="h-4 w-4" aria-hidden="true" />
-            )}
-          </button>
+          {/* Right actions: ? Guide + Theme toggle */}
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              onClick={onOpenGuide}
+              aria-label={guideLabel}
+              title={guideLabel}
+              className={cn(
+                "inline-flex h-10 items-center gap-1.5 rounded-[var(--radius-control)] border border-transparent px-2.5 text-[13px] font-medium text-muted-foreground",
+                "transition-[background-color,border-color,color,transform] duration-150 hover:border-border hover:bg-muted/70 hover:text-foreground",
+                "active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              )}
+            >
+              <HelpCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">{guideLabel}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+              title={theme === "dark" ? "Light mode" : "Dark mode"}
+              className={cn(
+                "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-transparent text-muted-foreground",
+                "transition-[background-color,border-color,color,transform] duration-150 hover:border-border hover:bg-muted/70 hover:text-foreground",
+                "active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              )}
+            >
+              {theme === "dark" ? (
+                <Sun className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Moon className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
+          </div>
         </div>
       </header>
 
       {/* Mobile bottom tab bar with safe-area padding */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/92 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+        className="cv-glass-nav fixed inset-x-0 bottom-0 z-30 border-t border-border/80 pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         <div className="mx-auto grid max-w-md grid-cols-3">
-          {NAV_ITEMS.map(({ id, label, href, icon: Icon }) => {
+          {NAV_ITEMS.map(({ id, href, icon: Icon }) => {
             const active = activeTab === id;
             return (
               <a
                 key={id}
                 href={href}
+                data-tour={id === "ask" ? undefined : id}
                 onClick={(e) => {
                   e.preventDefault();
                   onTabChange(id);
@@ -173,7 +208,7 @@ export function Header({
                   />
                 )}
                 <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{label}</span>
+                <span>{navLabels[id]}</span>
               </a>
             );
           })}

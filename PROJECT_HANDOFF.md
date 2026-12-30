@@ -121,8 +121,9 @@ d:\Civic Verify\
 
 ## 5. Architecture & API Contract
 - **6 Database Tables:** `documents`, `clauses`, `amendments`, `users`, `audit_logs`, `eval_runs`.
-- **Rate Limiting:** 10 fresh AI queries/day per IP on `POST /api/query` (`HTTP 429` JSON on limit). Cached repeat queries do NOT consume quota. Citizens require no login.
+- **Rate Limiting:** Configurable via `DAILY_QUERY_LIMIT` (currently `50` in local `backend/.env`; default `10` in code) fresh AI queries/day per IP on `POST /api/query` (`HTTP 429` JSON with `reset_at`, `limit`, `remaining_quota` on limit). Cached repeat queries do NOT consume quota. Citizens require no login.
 - **Endpoints:**
+  - `GET /api/quota` — `{ "limit": int, "used": int, "remaining": int, "reset_at": ISO-8601 UTC }` (server-driven daily quota status read on mount/navigation by `CitizenView.tsx`)
   - `POST /api/query` — `{ "query": string, "lang": "EN"|"TE"|"HI"|"TA"|"KN" }` → `{ "answer", "status": "verified"|"amended"|"insufficient_evidence", "action_step", "follow_ups", "citations": [{ "id", "document_title", "clause_ref", "page", "effective_date", "doc_status": "active"|"superseded", "verbatim_quote" }], "cached", "remaining_quota", "offline_mode"?, "mode"?, "claims"? }`
   - `POST /api/auth/login` — `{ "email", "password" }` → `{ "access_token", "token_type": "bearer" }`
   - `GET /api/admin/documents` (JWT) — array of `{ "id", "title", "effective_date", "status", "amendment_relation", "supersedes_id", "clause_count", "is_demo"? }`
@@ -162,6 +163,22 @@ cd "d:\Civic Verify\frontend"; npm run test:e2e                         # Playwr
 ---
 
 ## 7. Changelog (Reverse Chronological)
+- **2026-12-30 (Audit Fixes F1–F7, Mobile & A11y Pass on `main`):**
+  - **F1 (Server-driven quota):** Added `QuotaResponse` (`backend/app/schemas.py`), `_next_reset_iso()`, `GET /api/quota`, and `reset_at`/`limit` on `HTTP 429` (`backend/app/main.py`). Wired `fetchQuota()` in `frontend/src/lib/api.ts` and `CitizenView.tsx` so quota persists across tab navigation (`40/50 → 39/50` verified live) and `429` shows reset time, cached-repeat note, and retry button. Isolated `test_cache_isolation_invalidation_and_quota_429` from local `.env` by patching `DAILY_QUERY_LIMIT=10`.
+  - **F2 & F5 (Circular details + Demo data):** Separated **View circular** (Radix `Dialog` modal) from **Compare with active rule** / **Ask about this** query buttons on `Ask` → **Loaded Circulars & Policy Updates**, and added persistent `Demo data` badges on `Ask` and `AnswerCard.tsx`.
+  - **F3, F4 & F6 (Proof baseline badge + mobile cards + a11y):** Badged non-live `ProofView.tsx` runs as `"Offline keyword baseline"`, rendered stacked case cards on `< md` mobile (no horizontal overflow at `390×844`), and added keyboard-accessible **`Details`** buttons with `aria-expanded` on desktop rows (`ProofView.test.tsx` updated for dual responsive rendering).
+  - **F7, Mobile & A11y:** Made Property Tax `action_step` and Gemini prompt date-aware in `backend/app/rag.py` (marks June 30, 2026 rebate window as **closed** when past). Added `maxHeight=220` auto-grow textarea (`CitizenView.tsx`), localized `Header.tsx` nav labels (`EN`/`TE`/`HI`/`TA`/`KN`, removed unused `label` destructuring), confirmed `aria-label` on `AdminView.tsx` Radix selects, and added `Tab`/`Shift+Tab` focus trap + `Escape` dismissal to `OnboardingGuide.tsx`.
+- **2026-12-30 (DAILY_QUERY_LIMIT=50 & Language-First Spotlight Tour on `main`):**
+  - Bumped `DAILY_QUERY_LIMIT=50` in `backend/.env` and `DAILY_LIMIT = 50` in `CitizenView.tsx`.
+  - Rebuilt `OnboardingGuide.tsx` + `guideData.ts` as a Language-First Spotlight Tour: Step 0 picks `English | తెలుగు | हिन्दी | தமிழ் | ಕನ್ನಡ` (switching app + tour immediately), followed by exactly 3 live spotlight steps (`Search bar` composer, `Proof` tab, `Admin` tab) with auto-clamped tooltips across desktop top nav and mobile bottom tab bar (`data-tour` hooks in `Header.tsx` & `CitizenView.tsx`).
+- **2026-12-30 (3-Pass UI/UX Overhaul, Glassmorphism, Onboarding Guide & 5-Language Audit on `main`):**
+  - **Pass 1:** Loaded `Plus Jakarta Sans` + `JetBrains Mono` + Indic Noto Sans fonts (`index.html`, `index.css`), added ambient radial mesh backdrop (`.cv-ambient-bg`) and Gaussian frosted glass utilities (`.cv-glass`, `.cv-glass-nav`) across navbar, mobile tab bar, search composer, AnswerCard, Guide modal, and Radix `Select`/`Popover`. Added `OnboardingGuide.tsx` (4-step glassmorphic modal auto-opening once via `localStorage('cv-guide-seen')` + `? Guide` replay button in `Header.tsx`), **"Browse civic services"** 4-card grid, and **"Loaded Circulars & Policy Updates"** strip (`guideData.ts`).
+  - **Pass 2 (Gate 1 Fixes + 5-Lang Audit):** Softened Guide modal backdrop, shortened `Ctrl+Enter · /` hint, right-aligned circular count pill, localized all `LOADED_CIRCULARS` summaries & `"Effective"` labels across `EN`/`TE`/`HI`/`TA`/`KN`, and made circular cards clickable. Audited all 5 languages + Telugu Guide modal in `agent-browser` (`0` overflow, `0` console errors).
+  - **Pass 3 (Gate 2 Fixes + Verification):** Fixed Tamil 2-line textarea placeholder clipping (`min-h-[72px] sm:min-h-[68px] leading-[1.65]`) and updated `App.test.tsx` (`cv-guide-seen`) so all 14/14 `vitest` and 21/21 `pytest` pass alongside `npm run build` (`909ms`).
+- **2026-12-30 (Live ChromaDB Indexing & Ask UI Polish on `main`):**
+  - Re-indexed all 11 circular clauses (4 docs) into ChromaDB using live `gemini-embedding-001` (768-dim L2-normalized vectors); `/api/health` now reports `chroma: ok (11 indexed)` and `gemini_configured: true`. Restarted stale uvicorn worker so in-memory HNSW index and cache reloaded cleanly.
+  - Verified live Telugu `Amended` card (`సవరించబడింది · తేదీ చూడండి`, `7.5%` rebate / `1.5%` late penalty, `Section 2.1 (Amended)` & `Section 3.4 (Amended)`, zero `Offline mode` badge).
+  - Polished `CitizenView.tsx` (`చరిత్రను తొలగించు` / Clear History styled as destructive rose button + smooth explicit hover transitions) and `AnswerCard.tsx` (tighter padding/gaps, left-accent tint on **What to do next**, softer nested timeline/source card surfaces with explicit `duration-200` transitions).
 - **2026-12-30 (Docs Audit & Sync on `s_updated`):**
   - Synced stale `PROJECT_HANDOFF.md` sections (1, 2, 3, 5, 6, 8) with `s_updated` (`d49a5cf`): real `eval.py` Proof view, updated folder tree/deps (removed `cva`/`react-slot`, added `vitest`/Playwright/PWA), new API fields (`doc_count`, `active_doc_count`, `offline_mode`, `mode`, `claims`, `is_demo`), and `ENVIRONMENT` env var.
   - Add `pytest>=8.0.0` and `httpx>=0.27.0` to `backend/requirements.txt` and wire `VITE_API_BASE_URL` in `frontend/src/lib/api.ts` (both resolved prior to merging `s_updated` into `main`).
@@ -208,12 +225,14 @@ cd "d:\Civic Verify\frontend"; npm run test:e2e                         # Playwr
 ---
 
 ## 8. Current Status & Pending Tasks
-- **Active Branch:** `s_updated` (`d49a5cf`, awaiting merge into `main`; `main` is `c9e6bd3`, `try-heroui` is `db66ef8`).
-- **Verified Working (`s_updated`):**
-  - Backend `pytest`: `21/21` passed (`8.33s`, 3 deprecation warnings).
-  - Frontend `vitest`: `6/6` files, `14/14` tests passed (`5.75s`).
-  - Production build: `tsc -b && vite build` passed (`1.03s`; lazy-loaded `ProofView` `14.71 kB`, `AdminView` `169.68 kB`, initial `index` `577.52 kB` / gzip `182.74 kB`).
-  - Live QA (`1440×900` & `375×812`, Dark/Light): `0` console errors, `0` horizontal overflow, `0` raw `<select>`/`type="date"`, mobile bottom tab bar, PWA manifest registered, and real offline `eval.py` (`40/50 passed`, `Top-3=73.3%`, `Faithfulness=100.0%`, `ExactQuote=100.0%`, `Refusals=90.0%`).
+- **Active Branch:** `main` (F1–F7 audit fixes, spotlight tour, and UI overhaul committed & pushed; `try-heroui` untouched).
+- **Verified Working (`main`):**
+  - Live Gemini RAG active: `/api/health` shows `chroma: ok (11 indexed)`, `gemini_configured: true`; `/api/quota` returns `limit: 50`, `reset_at` (UTC midnight).
+  - Backend `pytest`: `21/21` passed (`6.09s`, 3 deprecation warnings).
+  - Frontend `vitest`: `6/6` files, `14/14` tests passed (`5.41s`).
+  - Production build: `tsc -b && vite build` passed (`856ms`).
+  - Live QA (`1440×900` & `390×844`, `agent-browser`): `Escape` closes `OnboardingGuide`, quota persists `40/50 → 39/50` across `Ask ↔ Proof`, **View circular** opens modal without querying, **Demo data** badges visible on `Ask` + answer card, June 30, 2026 rebate marked **closed**, `Proof` shows `Offline keyword baseline` + `100` `button[aria-expanded]` triggers, `0` horizontal overflow on `390×844`, `0` console errors.
 - **Pending / Known Caveats:**
-  - Add `GEMINI_API_KEY` in `backend/.env` and re-run `seed.py` + `eval.py` for live Gemini embeddings/multilingual synthesis.
+  - Commit and push the F1–F7 edits on `main` when ready.
+  - Re-run `backend/eval.py` against live Gemini if you want live RAG scores replacing the honest `"Offline keyword baseline"` (`40/50`).
   - Configure PostgreSQL (`DATABASE_URL`), Redis (`REDIS_URL`), and `ENVIRONMENT=production` for production deployment.

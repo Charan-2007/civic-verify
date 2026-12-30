@@ -78,7 +78,7 @@ const SelectContent = React.forwardRef<
       position={position}
       sideOffset={6}
       className={cn(
-        "relative z-50 max-h-72 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-lg",
+        "cv-glass relative z-50 max-h-72 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-xl border border-border text-popover-foreground shadow-[var(--shadow-floating)]",
         "origin-[var(--radix-select-content-transform-origin)]",
         "cv-popover-in",
         className,
