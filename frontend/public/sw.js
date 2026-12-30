@@ -1,5 +1,5 @@
-const CACHE_NAME = "civicverify-shell-v1";
-const SHELL_ASSETS = ["/", "/index.html", "/manifest.webmanifest", "/icon.svg"];
+const CACHE_NAME = "civicverify-shell-v2";
+const SHELL_ASSETS = ["/manifest.webmanifest", "/icon.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -25,10 +25,29 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // Never intercept hashed assets/fonts — let the browser fetch directly so missing files return 404
+  if (url.pathname.startsWith("/assets/") || url.pathname.startsWith("/fonts/")) {
+    return;
+  }
+
+  // Network-first for HTML navigations so returning visitors never get stale index.html after a deploy
+  if (req.mode === "navigate" || url.pathname === "/" || url.pathname === "/index.html") {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put("/index.html", copy));
+          return res;
+        })
+        .catch(() => caches.match("/index.html")),
+    );
+    return;
+  }
+
   event.respondWith(
     caches.match(req).then((cached) => {
       if (cached) return cached;
-      return fetch(req).catch(() => caches.match("/index.html"));
+      return fetch(req);
     }),
   );
 });

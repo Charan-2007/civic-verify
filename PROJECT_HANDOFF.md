@@ -165,6 +165,9 @@ cd "d:\Civic Verify\frontend"; npm run test:e2e                         # Playwr
 ---
 
 ## 7. Changelog (Reverse Chronological)
+- **2026-12-30 (Fix Stale `index.html` Caching on Vercel & Service Worker on `main`):**
+  - Updated `frontend/vercel.json` to add `Cache-Control: no-cache, no-store, must-revalidate` headers for `/`, `/index.html`, and `/sw.js`, and excluded `/assets/`, `/fonts/`, `/sw.js`, `/manifest.webmanifest`, and `/icon.svg` from the SPA fallback rewrite so missing hashed assets return `404` instead of `text/html`.
+  - Upgraded `frontend/public/sw.js` to `civicverify-shell-v2` (clearing stale `v1` caches on activate), switched HTML navigations to **network-first**, and stopped intercepting `/assets/` and `/fonts/` so returning visitors never hit a blank white screen after a deploy.
 - **2026-12-30 (Speech-to-Text Mic Button & psycopg2 URL Normalization on `main`):**
   - Added browser-native Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition`) **Mic button** inside `CitizenView.tsx` composer mapped to `en-IN`, `te-IN`, `hi-IN`, `ta-IN`, `kn-IN` with listening pulse state, transcript insertion (no auto-submit), cleanup on unmount, and inline notices for unsupported browsers or denied mic permissions (no `window.alert`).
   - Normalized both `postgres://` and `postgresql://` to `postgresql+psycopg2://` in `backend/app/config.py` so plain Render Postgres URLs work out of the box with SQLAlchemy.
