@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
 import { BarChart3, HelpCircle, Moon, Search, Shield, Sun } from "lucide-react";
+import pkg from "../../package.json";
 import { GUIDE_STRINGS } from "@/lib/guideData";
 import { cn } from "@/lib/utils";
 import type { LangCode } from "@/types/api";
@@ -88,6 +89,12 @@ export function Header({
             </span>
             <span className="text-[15px] font-semibold tracking-tight text-foreground">
               CivicVerify
+            </span>
+            <span
+              className="hidden rounded border border-border bg-muted/60 px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums text-muted-foreground sm:inline-block"
+              title={`Build version ${pkg.version}`}
+            >
+              v{pkg.version}
             </span>
           </a>
 

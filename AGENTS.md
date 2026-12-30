@@ -4,6 +4,7 @@
 
 1. **Always Sync `PROJECT_HANDOFF.md`:**
    Before finishing **ANY** turn that modifies code, UI, dependencies, folder structure, API contracts, skills, or configs, you MUST update `PROJECT_HANDOFF.md` (relevant sections + append a 1–3 bullet entry to the **Changelog** with what changed and why). Never leave `PROJECT_HANDOFF.md` out of sync with the repo.
+   - **Version bump:** Increment the patch version in `frontend/package.json` on every push to `origin/main` so the visible `vX.Y.Z` badge in the header reflects the latest deployed build.
 
 2. **UI & Design Rules:**
    - Follow `pbakaus/impeccable` (`.agent/skills/impeccable/`) and `emilkowalski/skills` (`.agents/skills/`). Do **NOT** apply `ui-ux-pro-max` rules in this workspace.

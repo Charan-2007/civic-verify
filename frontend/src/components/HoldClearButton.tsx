@@ -77,8 +77,8 @@ export function HoldClearButton({
       aria-label={label}
       title={`${label} (hold 1.5s)`}
       className={cn(
-        "relative inline-flex select-none items-center gap-1.5 overflow-hidden rounded-md border border-status-superseded-border px-2.5 py-1 text-[12px] font-medium text-status-superseded",
-        "touch-none transition-colors duration-150 hover:bg-status-superseded-bg/60 active:scale-[0.98]",
+        "relative inline-flex min-h-[34px] select-none items-center justify-center gap-1.5 overflow-hidden whitespace-nowrap rounded-md border border-status-superseded-border px-2.5 py-1 text-[12px] font-medium text-status-superseded",
+        "touch-none transition-colors duration-150 hover:bg-status-superseded-bg/60",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         className,
       )}
@@ -88,8 +88,15 @@ export function HoldClearButton({
         className="pointer-events-none absolute inset-y-0 left-0 bg-status-superseded/25 transition-[width] duration-75 ease-linear"
         style={{ width: `${Math.round(progress * 100)}%` }}
       />
-      <Trash2 className="relative z-10 h-3.5 w-3.5" aria-hidden="true" />
-      <span className="relative z-10">{holding ? `${Math.round(progress * 100)}%` : label}</span>
+      <Trash2 className="relative z-10 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      <span className="relative z-10 inline-grid place-items-center">
+        <span className="invisible col-start-1 row-start-1" aria-hidden="true">
+          {label}
+        </span>
+        <span className="col-start-1 row-start-1 tabular-nums">
+          {holding ? `${Math.round(progress * 100)}%` : label}
+        </span>
+      </span>
     </button>
   );
 }

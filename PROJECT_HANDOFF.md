@@ -165,6 +165,9 @@ cd "d:\Civic Verify\frontend"; npm run test:e2e                         # Playwr
 ---
 
 ## 7. Changelog (Reverse Chronological)
+- **2026-12-31 (`v1.1.0` — Constant-Size Hold Button & Header Version Badge on `main`):**
+  - Locked `HoldClearButton.tsx` dimensions during press-and-hold (removed `active:scale-[0.98]`, added `whitespace-nowrap` and invisible label spacer grid so `%` progress never shifts or resizes the button).
+  - Bumped `frontend/package.json` to `"version": "1.1.0"`, displayed a subtle `v1.1.0` badge beside `CivicVerify` in `Header.tsx`, and added the patch-bump standing rule to `AGENTS.md`.
 - **2026-12-31 (Mic Fallback Copy & README Hackathon Demo Flow on `main`):**
   - Updated unsupported Web Speech API inline notice in `CitizenView.tsx` to `"Voice input works best in Chrome or Edge."`.
   - Updated `README.md` with the current production/UX feature list and a crisp 60-second hackathon demo flow.
