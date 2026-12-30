@@ -351,7 +351,7 @@ export function CitizenView({
 
     const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
     if (!SpeechRec) {
-      setSpeechNotice("Voice input is not supported in this browser. Try Chrome or Edge.");
+      setSpeechNotice("Voice input works best in Chrome or Edge.");
       return;
     }
 

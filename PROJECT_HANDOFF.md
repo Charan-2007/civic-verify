@@ -165,6 +165,9 @@ cd "d:\Civic Verify\frontend"; npm run test:e2e                         # Playwr
 ---
 
 ## 7. Changelog (Reverse Chronological)
+- **2026-12-31 (Mic Fallback Copy & README Hackathon Demo Flow on `main`):**
+  - Updated unsupported Web Speech API inline notice in `CitizenView.tsx` to `"Voice input works best in Chrome or Edge."`.
+  - Updated `README.md` with the current production/UX feature list and a crisp 60-second hackathon demo flow.
 - **2026-12-31 (Admin Delete, ChromaDB Auto-Rebuild, Hold-to-Clear, Dates, Logo & ErrorBoundary on `main`):**
   - Added admin-authenticated `DELETE /api/documents/{id}` (and `/api/admin/documents/{id}` alias) in `backend/app/main.py` + `delete_document_clauses` / `indexed_count` in `backend/app/vector_store.py`. Deleting an amendment restores the target circular to `active` if no other active replacing/repealing amendment references it.
   - Added automatic ChromaDB startup rebuild in `lifespan` when `indexed_count() < len(db_clauses)` (protects against Render Free ephemeral disk wipes).

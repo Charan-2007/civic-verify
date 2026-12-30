@@ -13,7 +13,19 @@ CivicVerify lets citizens ask questions about municipal circulars in **English (
 - **Honest offline mode:** When `GEMINI_API_KEY` is missing or fails, fallback responses carry an explicit **`Offline mode`** badge and are never disguised as AI-verified answers.
 - **Prompt-injection hardening:** PDF text is wrapped in `<circular_data>` XML delimiters and treated strictly as untrusted data. Uploads validate `.pdf` extension, `%PDF-` header bytes, size (≤ 20 MB), and readable text.
 - **Real, reproducible evaluation:** Run `backend/eval.py` against the 50-question suite (`backend/eval_questions.json`). `/proof` shows `"Not yet measured"` until a real run is saved — zero hardcoded scores.
-- **Security & privacy:** Corpus-versioned cache keys cleared on every upload; repeat queries don't consume daily IP quota (`10/day`); JWT-protected admin routes with login rate limiting and audit logs for uploads & status changes; PWA service worker explicitly skips `/api/*` so stale legal answers are never served offline.
+- **Security & privacy:** Corpus-versioned cache keys cleared on every upload; repeat queries don't consume daily IP quota (server-driven via `GET /api/quota`); JWT-protected admin routes with login rate limiting and audit logs for uploads, status changes & deletions; PWA service worker (`sw.js` v2) uses network-first HTML navigations and skips `/api/*` so stale rules/assets are never served.
+
+## Recent Production & UX Features
+- **Multilingual UI & Voice Input:** 5-language UI (`EN`, `TE`, `HI`, `TA`, `KN`) with browser-native Web Speech API **Mic button** (`en-IN`, `te-IN`, `hi-IN`, `ta-IN`, `kn-IN`) and graceful inline fallback (`"Voice input works best in Chrome or Edge."`).
+- **Admin Delete & ChromaDB Auto-Rebuild:** `DELETE /api/documents/{id}` removes circulars from PostgreSQL/SQLite and ChromaDB, restores superseded priors when no active superseder remains, and auto-rebuilds ChromaDB on FastAPI startup if ephemeral storage was wiped on Render Free.
+- **Safety & Polish:** Press-and-hold (~1.5s) **Clear History** button with red fill progress, timezone-safe `D MMM YYYY` dates (`2 Apr 2026`), top-level React `ErrorBoundary`, modern shield SVG mark, and non-clipped Source Clauses cards.
+
+## 60-Second Hackathon Demo Flow
+1. **Ask (`/` — 15s):** Click the **Amended** sample card (or ask in Telugu/Hindi via language pills or the Mic button) to show the plain-language answer, date-aware next step, and `Amended · Check Date` badge.
+2. **Evidence Drawer (10s):** Click citation `[1]` to show the exact verbatim PDF quote, clause ref, page number, and `Active`/`Superseded` pill.
+3. **Proof (`/proof` — 10s):** Show the real `backend/eval.py` benchmark KPIs, 4-step verification method, and expandable expected-vs-actual audit rows.
+4. **Admin (`/admin` — 20s):** Sign in, upload a sample PDF circular (`Amends`), watch `Indexed Clauses` increase, query the new rule on **Ask**, then delete it via the inline `Confirm / Cancel` button.
+5. **No Evidence Safety (5s):** Ask an off-topic question (e.g., passport renewal) to prove safe refusal with zero hallucinated citations.
 
 ---
 
