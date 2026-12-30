@@ -1,4 +1,6 @@
 import logging
+import time
+from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import AsyncGenerator
@@ -31,9 +33,51 @@ from app.vector_store import vector_store
 
 logger = logging.getLogger(__name__)
 
+# In-memory sliding window tracker for failed login attempts per IP
+_failed_logins: dict[str, deque[float]] = defaultdict(deque)
+
+
+def _check_login_rate_limit(ip: str) -> None:
+    now = time.monotonic()
+    cutoff = now - settings.LOGIN_WINDOW_SECONDS
+    attempts = _failed_logins[ip]
+    while attempts and attempts[0] < cutoff:
+        attempts.popleft()
+    if len(attempts) >= settings.LOGIN_MAX_ATTEMPTS:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many failed login attempts. Please wait a few minutes and try again.",
+        )
+
+
+def _record_login_failure(ip: str) -> None:
+    _failed_logins[ip].append(time.monotonic())
+
+
+def _clear_login_failures(ip: str) -> None:
+    _failed_logins.pop(ip, None)
+
+
+def _corpus_version(db: Session) -> str:
+    doc_count = db.query(func.count(Document.id)).scalar() or 0
+    max_doc_id = db.query(func.max(Document.id)).scalar() or 0
+    amend_count = db.query(func.count(Amendment.id)).scalar() or 0
+    return f"{doc_count}-{max_doc_id}-{amend_count}"
+
+
+def _is_demo_document(doc: Document) -> bool:
+    return (doc.title or "").startswith(
+        (
+            "Municipal Property Tax Circular 2025",
+            "Water Supply & Borewell Licensing Guidelines 2025",
+            "Property Tax Amendment Circular 2026",
+        )
+    ) or "Demo document" in (doc.title or "")
+
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
+    settings.validate_production_security()
     Base.metadata.create_all(bind=engine)
     await query_cache.connect()
     try:
@@ -120,9 +164,10 @@ async def query_circulars(
     ip = _client_ip(request)
     used_today = _fresh_queries_today(db, ip)
     remaining = max(0, settings.DAILY_QUERY_LIMIT - used_today)
+    corpus_ver = _corpus_version(db)
 
     # Check cache first — cached/repeat queries do NOT consume daily quota
-    cached_payload = await query_cache.get(payload.lang, payload.query)
+    cached_payload = await query_cache.get(payload.lang, payload.query, corpus_ver)
     if cached_payload is not None:
         log = AuditLog(
             ip_address=ip,
@@ -158,8 +203,8 @@ async def query_circulars(
     response.cached = False
     response.remaining_quota = new_remaining
 
-    # Store response in cache for repeat queries
-    await query_cache.set(payload.lang, payload.query, response.model_dump())
+    # Store response in corpus-versioned cache for repeat queries
+    await query_cache.set(payload.lang, payload.query, response.model_dump(), corpus_ver)
 
     log = AuditLog(
         ip_address=ip,
@@ -176,15 +221,20 @@ async def query_circulars(
 
 
 @app.post("/api/auth/login", response_model=TokenResponse)
-def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse:
+def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)) -> TokenResponse:
+    ip = _client_ip(request)
+    _check_login_rate_limit(ip)
+
     email = payload.email.strip().lower()
     user = db.query(User).filter(func.lower(User.email) == email).first()
     if user is None or not verify_password(payload.password, user.password_hash):
+        _record_login_failure(ip)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password.",
         )
 
+    _clear_login_failures(ip)
     token = create_access_token(user)
     return TokenResponse(access_token=token, token_type="bearer")
 
@@ -210,6 +260,7 @@ def list_documents(
             amendment_relation=doc.amendment_relation if doc.amendment_relation in {"none", "amends", "replaces", "repeals"} else "none",
             supersedes_id=doc.supersedes_id,
             clause_count=int(clause_count or 0),
+            is_demo=_is_demo_document(doc),
         )
         for doc, clause_count in rows
     ]
@@ -249,6 +300,11 @@ async def upload_document(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Uploaded PDF file is empty.",
+        )
+    if not pdf_bytes.startswith(b"%PDF-"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Uploaded file is not a valid PDF document (invalid file header).",
         )
     max_bytes = 20 * 1024 * 1024
     if len(pdf_bytes) > max_bytes:
@@ -312,9 +368,22 @@ async def upload_document(
             effective_date=doc.effective_date,
         )
         db.add(amendment)
+        # Partial amendments ("amends") keep the target document and its unchanged clauses active.
+        # Only full "replaces" / "repeals" mark the entire target circular superseded.
         if relation_type in {"replaces", "repeals"}:
             target_doc.status = "superseded"
             vector_store.update_document_status(target_doc.id, "superseded")
+            db.add(
+                AuditLog(
+                    ip_address=_client_ip(request),
+                    query_text=f"Status changed to superseded: {target_doc.title} (by {doc.title})",
+                    lang="EN",
+                    status="superseded",
+                    cached=False,
+                    user_id=admin.id,
+                    action="admin_status_change",
+                )
+            )
 
     audit = AuditLog(
         ip_address=_client_ip(request),
@@ -355,8 +424,8 @@ async def upload_document(
             logger.warning("Failed to embed/index uploaded document %s: %s", doc.id, exc)
             indexed_msg = f"Stored {len(db_clauses)} clauses in DB (ChromaDB indexing warning: {exc})."
 
-    # Invalidate in-memory cached answers so newly uploaded circulars take effect immediately
-    query_cache.clear_memory()
+    # Invalidate cached answers (memory + Redis) so newly uploaded circulars take effect immediately
+    await query_cache.clear_all()
 
     return DocumentUploadResponse(
         id=doc.id,
@@ -367,6 +436,7 @@ async def upload_document(
         amendment_relation=relation_type,
         supersedes_id=doc.supersedes_id,
         clause_count=len(db_clauses),
+        is_demo=_is_demo_document(doc),
         message=indexed_msg,
     )
 

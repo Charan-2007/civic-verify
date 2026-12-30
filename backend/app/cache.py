@@ -11,7 +11,7 @@ _CACHE_TTL_SECONDS = 60 * 60 * 24  # 24 hours
 
 
 class QueryCache:
-    """Optional Redis cache with graceful in-memory fallback."""
+    """Optional Redis cache with graceful in-memory fallback and corpus versioning."""
 
     def __init__(self) -> None:
         self._redis: Any = None
@@ -19,10 +19,10 @@ class QueryCache:
         self._memory: dict[str, dict[str, Any]] = {}
 
     @staticmethod
-    def normalize_key(lang: str, query: str) -> str:
+    def normalize_key(lang: str, query: str, corpus_version: str = "0") -> str:
         norm_lang = (lang or "EN").strip().upper()
         norm_query = re.sub(r"\s+", " ", (query or "").strip().lower())
-        return f"cv:query:{norm_lang}:{norm_query}"
+        return f"cv:query:v{corpus_version}:{norm_lang}:{norm_query}"
 
     async def connect(self) -> None:
         redis_url = (settings.REDIS_URL or "").strip()
@@ -73,8 +73,8 @@ class QueryCache:
                 return "unavailable_using_memory_fallback"
         return "unavailable_using_memory_fallback"
 
-    async def get(self, lang: str, query: str) -> dict[str, Any] | None:
-        key = self.normalize_key(lang, query)
+    async def get(self, lang: str, query: str, corpus_version: str = "0") -> dict[str, Any] | None:
+        key = self.normalize_key(lang, query, corpus_version)
         if self._redis is not None and self._redis_available:
             try:
                 raw = await self._redis.get(key)
@@ -87,8 +87,14 @@ class QueryCache:
         item = self._memory.get(key)
         return dict(item) if item is not None else None
 
-    async def set(self, lang: str, query: str, payload: dict[str, Any]) -> None:
-        key = self.normalize_key(lang, query)
+    async def set(
+        self,
+        lang: str,
+        query: str,
+        payload: dict[str, Any],
+        corpus_version: str = "0",
+    ) -> None:
+        key = self.normalize_key(lang, query, corpus_version)
         self._memory[key] = dict(payload)
 
         if self._redis is not None and self._redis_available:
@@ -100,6 +106,16 @@ class QueryCache:
 
     def clear_memory(self) -> None:
         self._memory.clear()
+
+    async def clear_all(self) -> None:
+        self._memory.clear()
+        if self._redis is not None and self._redis_available:
+            try:
+                keys = await self._redis.keys("cv:query:*")
+                if keys:
+                    await self._redis.delete(*keys)
+            except Exception as exc:
+                logger.warning("Redis cache invalidation failed: %s", exc)
 
 
 query_cache = QueryCache()

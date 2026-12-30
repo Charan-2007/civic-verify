@@ -21,6 +21,13 @@ export interface QueryRequest {
   lang: LangCode;
 }
 
+export interface ClaimItem {
+  text: string;
+  clause_id: number;
+  supported: boolean;
+  is_primary?: boolean;
+}
+
 export interface QueryResponse {
   answer: string;
   status: QueryStatus;
@@ -29,6 +36,9 @@ export interface QueryResponse {
   citations: Citation[];
   cached: boolean;
   remaining_quota: number;
+  offline_mode?: boolean;
+  mode?: "live" | "offline" | null;
+  claims?: ClaimItem[] | null;
 }
 
 export interface LoginRequest {
@@ -49,6 +59,7 @@ export interface AdminDocument {
   amendment_relation: AmendmentRelation;
   supersedes_id: number | null;
   clause_count: number;
+  is_demo?: boolean;
 }
 
 export interface UploadDocumentPayload {

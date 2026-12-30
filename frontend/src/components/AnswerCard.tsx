@@ -196,6 +196,14 @@ export function AnswerCard({
               {t.cached}
             </span>
           )}
+          {response.offline_mode && (
+            <span
+              data-testid="offline-mode-badge"
+              className="inline-flex items-center gap-1 rounded-[var(--radius-control)] border border-status-amended-border bg-status-amended-bg px-2 py-0.5 text-[12px] font-semibold text-status-amended"
+            >
+              Offline mode
+            </span>
+          )}
         </div>
       </div>
 

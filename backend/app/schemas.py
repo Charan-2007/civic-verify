@@ -32,6 +32,13 @@ class CitationOut(BaseModel):
     verbatim_quote: str
 
 
+class ClaimOut(BaseModel):
+    text: str
+    clause_id: int
+    supported: bool
+    is_primary: bool = False
+
+
 class QueryResponse(BaseModel):
     answer: str
     status: AnswerStatus
@@ -40,6 +47,9 @@ class QueryResponse(BaseModel):
     citations: list[CitationOut]
     cached: bool = False
     remaining_quota: int
+    offline_mode: bool = False
+    mode: Literal["live", "offline"] | None = None
+    claims: list[ClaimOut] | None = None
 
 
 class LoginRequest(BaseModel):
@@ -60,6 +70,7 @@ class DocumentListItem(BaseModel):
     amendment_relation: AmendmentRelation
     supersedes_id: int | None = None
     clause_count: int
+    is_demo: bool = False
 
 
 class DocumentUploadResponse(DocumentListItem):

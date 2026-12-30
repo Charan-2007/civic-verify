@@ -144,6 +144,10 @@ npm run dev -- --host 127.0.0.1 --port 5173
 ---
 
 ## 7. Changelog (Reverse Chronological)
+- **2026-12-30 (Phase 3 — Backend Trust Upgrades on `premium-ui`):**
+  - Added claim-level verification (`verify_claims` + `_quote_supports_claim` in `rag.py`) enforcing exact substring quotes AND numeric/keyword grounding; unsupported claims are dropped and failed primary claims return `insufficient_evidence`. Wrapped retrieved clauses in `<circular_data>` XML delimiters to block prompt injection inside PDFs.
+  - Upgraded `vector_store.py` with Unicode-aware keyword tokenization (supporting Indic scripts), `hybrid_search` (vector + keyword fusion), future-dated circular filtering (`effective_date <= today`), and preserved partial amendments (`amends` keeps target circular active while `replaces`/`repeals` supersedes it).
+  - Upgraded `cache.py` with corpus-versioned keys and full Redis+memory invalidation on upload; added optional `offline_mode`, `mode`, `claims` to `QueryResponse` and `is_demo` to `DocumentListItem` (both `schemas.py` and `types/api.ts`), plus visible `"Offline mode"` badge in `AnswerCard.tsx`. Added PDF `%PDF-` header validation, `admin_status_change` audit logs, login rate limiting, production secret validation (`config.py`), localized refusal follow-ups, and 13 new trust tests (`backend/tests/test_trust_phase3.py` — 20/20 total passing).
 - **2026-12-30 (Phase 2 — Ask Screen, AnswerCard & EvidencePanel on `premium-ui`):**
   - Added optional `doc_count` and `active_doc_count` to `HealthResponse` on both `backend/app/schemas.py` and `frontend/src/types/api.ts` so the Ask Coverage note shows the live circular count.
   - Added full 5-language UI translation dictionary (`frontend/src/lib/i18n.ts`: `EN`, `TE`, `HI`, `TA`, `KN`) and rebuilt `CitizenView.tsx` with centered empty state, `20px` composer (no empty scrollbar track), native-script language switcher, quota meter, `Ctrl+Enter`/`/` shortcuts, double-click guard, full-text sample cards, "How we verify" strip, coverage note, resilient `localStorage` validation, slow-request note, and retryable `429`/server/offline error cards.
