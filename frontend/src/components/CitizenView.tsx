@@ -52,6 +52,53 @@ interface RecentQueryItem {
   timestamp: number;
 }
 
+const CIRCULAR_ACTION_LABELS: Record<
+  LangCode,
+  {
+    viewCircular: string;
+    askAboutThis: string;
+    compareWithActive: string;
+    close: string;
+    demoData: string;
+  }
+> = {
+  EN: {
+    viewCircular: "View circular",
+    askAboutThis: "Ask about this",
+    compareWithActive: "Compare with active rule",
+    close: "Close",
+    demoData: "Demo data",
+  },
+  TE: {
+    viewCircular: "సర్క్యులర్ చూడండి",
+    askAboutThis: "దీని గురించి అడగండి",
+    compareWithActive: "ప్రస్తుత నియమంతో పోల్చండి",
+    close: "మూసివేయండి",
+    demoData: "డెమో డేటా",
+  },
+  HI: {
+    viewCircular: "परिपत्र देखें",
+    askAboutThis: "इसके बारे में पूछें",
+    compareWithActive: "सक्रिय नियम से तुलना करें",
+    close: "बंद करें",
+    demoData: "डेमो डेटा",
+  },
+  TA: {
+    viewCircular: "சுற்றறிக்கையைக் காண்க",
+    askAboutThis: "இதைப் பற்றி கேளுங்கள்",
+    compareWithActive: "நடப்பு விதியுடன் ஒப்பிடுக",
+    close: "மூடுக",
+    demoData: "டெமோ தரவு",
+  },
+  KN: {
+    viewCircular: "ಸುತ್ತೋಲೆ ವೀಕ್ಷಿಸಿ",
+    askAboutThis: "ಇದರ ಬಗ್ಗೆ ಕೇಳಿ",
+    compareWithActive: "ಸಕ್ರಿಯ ನಿಯಮದೊಂದಿಗೆ ಹೋಲಿಸಿ",
+    close: "ಮುಚ್ಚಿ",
+    demoData: "ಡೆಮೊ ಡೇಟಾ",
+  },
+};
+
 const LANGUAGES: LangCode[] = ["EN", "TE", "HI", "TA", "KN"];
 const SPEECH_LANG_MAP: Record<LangCode, string> = {
   EN: "en-IN",
@@ -849,7 +896,7 @@ export function CitizenView({
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center rounded-full border border-border bg-muted/50 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                  Demo data
+                  {CIRCULAR_ACTION_LABELS[lang].demoData}
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/50 px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground">
                   <FileSearch className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
@@ -881,7 +928,7 @@ export function CitizenView({
                       {c.summary[lang]}
                     </p>
                     <span className="text-[11px] tabular-nums text-muted-foreground/85">
-                      {GUIDE_STRINGS[lang].effectivePrefix} {c.effectiveDate}
+                      {GUIDE_STRINGS[lang].effectivePrefix} {formatDisplayDate(c.effectiveDate)}
                     </span>
                   </div>
 
@@ -891,7 +938,7 @@ export function CitizenView({
                       onClick={() => setViewingCircular(c)}
                       className="min-h-[32px] rounded-[var(--radius-control)] border border-border bg-card/80 px-2.5 text-[12px] font-medium text-foreground transition-[background-color,transform] duration-150 hover:bg-muted active:scale-[0.98]"
                     >
-                      View circular
+                      {CIRCULAR_ACTION_LABELS[lang].viewCircular}
                     </button>
                     <button
                       type="button"
@@ -899,7 +946,9 @@ export function CitizenView({
                       onClick={() => void submitQuery(c.query[lang])}
                       className="min-h-[32px] rounded-[var(--radius-control)] px-2.5 text-[12px] font-medium text-brand transition-[background-color,transform] duration-150 hover:bg-brand-muted/70 active:scale-[0.98] disabled:opacity-50"
                     >
-                      {c.status === "superseded" ? "Compare with active rule" : "Ask about this"}
+                      {c.status === "superseded"
+                        ? CIRCULAR_ACTION_LABELS[lang].compareWithActive
+                        : CIRCULAR_ACTION_LABELS[lang].askAboutThis}
                     </button>
                   </div>
                 </div>
@@ -943,7 +992,7 @@ export function CitizenView({
                           {GUIDE_STRINGS[lang].effectivePrefix} {formatDisplayDate(viewingCircular.effectiveDate)}
                         </span>
                         <span className="rounded border border-border bg-muted/50 px-1.5 py-0.5 text-[11px]">
-                          Demo data
+                          {CIRCULAR_ACTION_LABELS[lang].demoData}
                         </span>
                       </div>
                       <Dialog.Description className="mt-3 text-[14px] leading-relaxed text-muted-foreground">
@@ -955,7 +1004,7 @@ export function CitizenView({
                           onClick={() => setViewingCircular(null)}
                           className="min-h-[36px] rounded-[var(--radius-control)] border border-border bg-card px-3 text-[13px] font-medium text-foreground hover:bg-muted"
                         >
-                          Close
+                          {CIRCULAR_ACTION_LABELS[lang].close}
                         </button>
                         <button
                           type="button"
@@ -966,7 +1015,9 @@ export function CitizenView({
                           }}
                           className="min-h-[36px] rounded-[var(--radius-control)] bg-brand px-3.5 text-[13px] font-semibold text-brand-foreground hover:bg-brand-hover"
                         >
-                          {viewingCircular.status === "superseded" ? "Compare with active rule" : "Ask about this"}
+                          {viewingCircular.status === "superseded"
+                            ? CIRCULAR_ACTION_LABELS[lang].compareWithActive
+                            : CIRCULAR_ACTION_LABELS[lang].askAboutThis}
                         </button>
                       </div>
                     </>

@@ -165,6 +165,10 @@ cd "d:\Civic Verify\frontend"; npm run test:e2e                         # Playwr
 ---
 
 ## 7. Changelog (Reverse Chronological)
+- **2026-12-31 (`v1.1.1` — Localize Circular Cards & Format Card Dates on `main`):**
+  - Localized `"View circular"`, `"Ask about this"`, `"Compare with active rule"`, `"Close"`, and `"Demo data"` across all 5 languages (`EN`, `TE`, `HI`, `TA`, `KN`) in `CitizenView.tsx`.
+  - Formatted circular card effective dates with `formatDisplayDate()` (`1 Apr 2026`, `1 Jul 2026`, `1 Apr 2025`).
+  - Bumped `frontend/package.json` to `"version": "1.1.1"`.
 - **2026-12-31 (`v1.1.0` — Constant-Size Hold Button & Header Version Badge on `main`):**
   - Locked `HoldClearButton.tsx` dimensions during press-and-hold (removed `active:scale-[0.98]`, added `whitespace-nowrap` and invisible label spacer grid so `%` progress never shifts or resizes the button).
   - Bumped `frontend/package.json` to `"version": "1.1.0"`, displayed a subtle `v1.1.0` badge beside `CivicVerify` in `Header.tsx`, and added the patch-bump standing rule to `AGENTS.md`.
