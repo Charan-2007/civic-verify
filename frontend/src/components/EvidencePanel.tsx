@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type RefObject } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, type PanInfo } from "framer-motion";
 import {
   Check,
   ChevronLeft,
@@ -9,13 +9,18 @@ import {
   FileText,
   X,
 } from "lucide-react";
+import { DocStatusBadge } from "@/components/ui/status-badge";
+import { useToast } from "@/components/ui/toast";
+import { UI_STRINGS } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import type { Citation } from "@/types/api";
+import type { Citation, LangCode } from "@/types/api";
 
 interface EvidencePanelProps {
   citations: Citation[];
   activeIndex: number | null;
   onSelectIndex: (index: number | null) => void;
+  lang?: LangCode;
+  returnFocusRef?: RefObject<HTMLElement | null>;
 }
 
 function useIsDesktop(): boolean {
@@ -48,9 +53,13 @@ export function EvidencePanel({
   citations,
   activeIndex,
   onSelectIndex,
+  lang = "EN",
+  returnFocusRef,
 }: EvidencePanelProps) {
   const isDesktop = useIsDesktop();
   const [copied, setCopied] = useState(false);
+  const { showToast } = useToast();
+  const t = UI_STRINGS[lang];
 
   const isOpen = activeIndex !== null && activeIndex >= 0 && activeIndex < citations.length;
   const citation = isOpen ? citations[activeIndex] : null;
@@ -65,9 +74,10 @@ export function EvidencePanel({
     try {
       await navigator.clipboard.writeText(citation.verbatim_quote);
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
+      showToast(t.copied, "success");
+      window.setTimeout(() => setCopied(false), 1600);
     } catch {
-      // Fallback ignored in restricted clipboard contexts
+      showToast("Copy unavailable in this browser context", "error");
     }
   };
 
@@ -79,6 +89,12 @@ export function EvidencePanel({
   const handleNext = () => {
     if (activeIndex === null || !hasMultiple) return;
     onSelectIndex((activeIndex + 1) % citations.length);
+  };
+
+  const handleDragEnd = (_event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
+    if (!isDesktop && (info.offset.y > 90 || info.velocity.y > 500)) {
+      onSelectIndex(null);
+    }
   };
 
   return (
@@ -97,58 +113,74 @@ export function EvidencePanel({
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
-                className="fixed inset-0 z-40 bg-foreground/25 backdrop-blur-[2px]"
+                className="fixed inset-0 z-40 bg-background/60 backdrop-blur-[2px]"
               />
             </Dialog.Overlay>
 
-            <Dialog.Content asChild forceMount>
+            <Dialog.Content
+              asChild
+              forceMount
+              onCloseAutoFocus={(event) => {
+                if (returnFocusRef?.current) {
+                  event.preventDefault();
+                  returnFocusRef.current.focus();
+                }
+              }}
+            >
               <motion.aside
-                aria-label="Source evidence"
+                aria-label={t.evidenceTitle}
+                drag={isDesktop ? false : "y"}
+                dragConstraints={{ top: 0, bottom: 320 }}
+                dragElastic={{ top: 0, bottom: 0.25 }}
+                onDragEnd={handleDragEnd}
                 initial={isDesktop ? { x: "100%", opacity: 0.96 } : { y: "100%", opacity: 0.98 }}
                 animate={isDesktop ? { x: 0, opacity: 1 } : { y: 0, opacity: 1 }}
                 exit={isDesktop ? { x: "100%", opacity: 0.96 } : { y: "100%", opacity: 0.98 }}
                 transition={{ duration: 0.24, ease: [0.32, 0.72, 0, 1] }}
                 className={cn(
-                  "fixed z-50 flex flex-col border-border bg-card text-card-foreground focus:outline-none",
-                  "inset-x-0 bottom-0 max-h-[86dvh] rounded-t-2xl border-t",
-                  "md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-full md:max-w-[440px] md:rounded-none md:border-l md:border-t-0",
+                  "fixed z-50 flex flex-col border-border bg-card text-card-foreground shadow-[var(--shadow-floating)] focus:outline-none",
+                  "inset-x-0 bottom-0 max-h-[86dvh] rounded-t-[20px] border-t pb-[env(safe-area-inset-bottom)]",
+                  "md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-full md:max-w-[460px] md:rounded-none md:border-l md:border-t-0 md:pb-0",
                 )}
               >
-                {/* Mobile drag handle indicator */}
-                <div className="flex justify-center pt-2.5 pb-1 md:hidden" aria-hidden="true">
-                  <span className="h-1 w-9 rounded-full bg-border" />
+                {/* Mobile drag handle */}
+                <div
+                  className="flex cursor-grab justify-center pt-2.5 pb-1 active:cursor-grabbing md:hidden"
+                  aria-hidden="true"
+                >
+                  <span className="h-1 w-10 rounded-full bg-border" />
                 </div>
 
                 {/* Drawer header */}
                 <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
                   <div className="flex min-w-0 items-center gap-2">
-                    <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded border border-border bg-muted text-[11px] font-semibold tabular-nums text-foreground">
+                    <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-brand-border bg-brand-muted text-[12px] font-semibold tabular-nums text-brand">
                       {activeIndex + 1}
                     </span>
-                    <Dialog.Title className="truncate text-sm font-semibold text-foreground">
-                      Source Evidence
+                    <Dialog.Title className="truncate text-[15px] font-semibold text-foreground">
+                      {t.evidenceTitle}
                     </Dialog.Title>
                   </div>
 
                   <div className="flex shrink-0 items-center gap-1">
                     {hasMultiple && (
-                      <div className="mr-1 flex items-center gap-0.5 rounded-md border border-border bg-muted/50 p-0.5">
+                      <div className="mr-1 flex items-center gap-0.5 rounded-[var(--radius-control)] border border-border bg-muted/60 p-0.5">
                         <button
                           type="button"
                           onClick={handlePrev}
-                          aria-label="Previous citation"
-                          className="inline-flex h-8 w-8 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-card hover:text-foreground active:scale-[0.96]"
+                          aria-label={t.prevCitation}
+                          className="inline-flex h-9 w-9 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-card hover:text-foreground active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                         </button>
-                        <span className="px-1.5 text-[11px] font-medium tabular-nums text-muted-foreground">
+                        <span className="px-1.5 text-[12px] font-medium tabular-nums text-muted-foreground">
                           {activeIndex + 1}/{citations.length}
                         </span>
                         <button
                           type="button"
                           onClick={handleNext}
-                          aria-label="Next citation"
-                          className="inline-flex h-8 w-8 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-card hover:text-foreground active:scale-[0.96]"
+                          aria-label={t.nextCitation}
+                          className="inline-flex h-9 w-9 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-card hover:text-foreground active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <ChevronRight className="h-4 w-4" aria-hidden="true" />
                         </button>
@@ -158,8 +190,8 @@ export function EvidencePanel({
                     <Dialog.Close asChild>
                       <button
                         type="button"
-                        aria-label="Close evidence panel"
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        aria-label={t.closePanel}
+                        className="inline-flex h-10 w-10 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         <X className="h-4 w-4" aria-hidden="true" />
                       </button>
@@ -170,51 +202,51 @@ export function EvidencePanel({
                 {/* Drawer body */}
                 <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-5 sm:py-5">
                   <Dialog.Description className="sr-only">
-                    Verbatim excerpt and metadata from the cited municipal circular.
+                    Exact verbatim excerpt and metadata from the cited municipal circular.
                   </Dialog.Description>
 
                   {/* Document title + status badge */}
-                  <div className="flex flex-col gap-2.5">
+                  <div className="flex flex-col gap-3">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex min-w-0 items-start gap-2.5">
                         <FileText
                           className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
                           aria-hidden="true"
                         />
-                        <h3 className="text-sm font-medium leading-snug text-foreground">
+                        <h3 className="text-[15px] font-semibold leading-snug text-foreground">
                           {citation.document_title}
                         </h3>
                       </div>
 
-                      <span
-                        className={cn(
-                          "inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[11px] font-medium",
-                          citation.doc_status === "active"
-                            ? "border-status-verified-border bg-status-verified-bg text-status-verified"
-                            : "border-status-superseded-border bg-status-superseded-bg text-status-superseded",
-                        )}
-                      >
-                        {citation.doc_status === "active" ? "Active" : "Superseded"}
-                      </span>
+                      <DocStatusBadge
+                        status={citation.doc_status}
+                        label={citation.doc_status === "active" ? t.activeLabel : t.supersededLabel}
+                      />
                     </div>
 
-                    {/* Metadata grid */}
-                    <dl className="grid grid-cols-3 gap-2 rounded-lg border border-border bg-muted/40 p-3 text-xs">
+                    {/* Metadata grid — no premature truncation */}
+                    <dl className="grid grid-cols-1 gap-2 rounded-[var(--radius-card)] border border-border bg-muted/40 p-3 text-[13px] sm:grid-cols-[1.4fr_0.6fr_1fr]">
                       <div className="min-w-0">
-                        <dt className="text-[11px] text-muted-foreground">Clause</dt>
-                        <dd className="mt-0.5 truncate font-medium text-foreground">
+                        <dt className="text-[11px] font-medium text-muted-foreground">
+                          {t.clauseLabel}
+                        </dt>
+                        <dd className="mt-0.5 break-words font-medium text-foreground">
                           {citation.clause_ref}
                         </dd>
                       </div>
                       <div className="min-w-0">
-                        <dt className="text-[11px] text-muted-foreground">Page</dt>
+                        <dt className="text-[11px] font-medium text-muted-foreground">
+                          {t.pageLabel}
+                        </dt>
                         <dd className="mt-0.5 font-medium tabular-nums text-foreground">
                           p. {citation.page}
                         </dd>
                       </div>
                       <div className="min-w-0">
-                        <dt className="text-[11px] text-muted-foreground">Effective</dt>
-                        <dd className="mt-0.5 truncate font-medium tabular-nums text-foreground">
+                        <dt className="text-[11px] font-medium text-muted-foreground">
+                          {t.effectiveLabel}
+                        </dt>
+                        <dd className="mt-0.5 font-medium tabular-nums text-foreground">
                           {formatDate(citation.effective_date)}
                         </dd>
                       </div>
@@ -223,22 +255,22 @@ export function EvidencePanel({
 
                   {/* Superseded advisory */}
                   {citation.doc_status === "superseded" && (
-                    <div className="mt-3 rounded-lg border border-status-superseded-border bg-status-superseded-bg px-3 py-2 text-xs leading-relaxed text-status-superseded">
-                      This circular has been superseded by a newer amendment. Shown strictly for comparison.
+                    <div className="mt-3 rounded-[var(--radius-control)] border border-status-superseded-border bg-status-superseded-bg px-3 py-2 text-[13px] leading-relaxed text-status-superseded">
+                      {t.supersededNote}
                     </div>
                   )}
 
-                  {/* Verbatim quote block */}
+                  {/* Highlighted exact quote block in original wording */}
                   <div className="mt-5">
                     <div className="mb-2 flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                        Verbatim PDF Quote
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        {t.originalQuoteLabel}
                       </span>
                       <button
                         type="button"
-                        onClick={handleCopy}
+                        onClick={() => void handleCopy()}
                         className={cn(
-                          "inline-flex min-h-[32px] items-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-xs font-medium text-muted-foreground",
+                          "inline-flex min-h-[36px] items-center gap-1.5 rounded-[var(--radius-control)] border border-border bg-background px-2.5 text-[12px] font-medium text-muted-foreground",
                           "transition-colors hover:bg-muted hover:text-foreground active:scale-[0.98]",
                           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         )}
@@ -246,12 +278,12 @@ export function EvidencePanel({
                         {copied ? (
                           <>
                             <Check className="h-3.5 w-3.5 text-status-verified" aria-hidden="true" />
-                            <span className="text-foreground">Copied</span>
+                            <span className="text-foreground">{t.copied}</span>
                           </>
                         ) : (
                           <>
                             <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>Copy</span>
+                            <span>{t.copyQuote}</span>
                           </>
                         )}
                       </button>
@@ -259,60 +291,60 @@ export function EvidencePanel({
 
                     <blockquote
                       key={citation.id}
+                      lang="en"
                       className={cn(
-                        "cv-quote-flash rounded-lg border border-border border-l-2 bg-muted/30 px-4 py-3.5 text-sm leading-relaxed text-foreground",
+                        "cv-quote-flash rounded-[var(--radius-card)] border px-4 py-3.5 text-[15px] leading-relaxed text-foreground",
                         citation.doc_status === "active"
-                          ? "border-l-status-verified"
-                          : "border-l-status-superseded",
+                          ? "border-status-verified-border bg-status-verified-bg/35"
+                          : "border-status-superseded-border bg-status-superseded-bg/35",
                       )}
                     >
                       &ldquo;{citation.verbatim_quote}&rdquo;
                     </blockquote>
                   </div>
 
-                  {/* Quick jump across citations when multiple exist */}
+                  {/* Quick jump across all cited clauses — readable wrapped titles */}
                   {hasMultiple && (
                     <div className="mt-5 border-t border-border pt-4">
-                      <span className="mb-2 block text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                        All Cited Clauses
+                      <span className="mb-2 block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        {t.allClausesLabel}
                       </span>
-                      <div className="flex flex-col gap-1.5">
+                      <div className="flex flex-col gap-2">
                         {citations.map((item, idx) => {
                           const selected = idx === activeIndex;
                           return (
                             <button
-                              key={item.id}
+                              key={`${item.id}-${idx}`}
                               type="button"
                               onClick={() => onSelectIndex(idx)}
                               className={cn(
-                                "flex min-h-[42px] items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs transition-colors",
+                                "flex min-h-[44px] w-full items-start justify-between gap-2.5 rounded-[var(--radius-control)] border px-3 py-2.5 text-left text-[13px] transition-colors",
                                 "active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                                 selected
-                                  ? "border-ring bg-secondary text-foreground"
+                                  ? "border-brand-border bg-brand-muted/60 text-foreground"
                                   : "border-border bg-background/60 text-muted-foreground hover:bg-muted/70 hover:text-foreground",
                               )}
                             >
-                              <span className="flex min-w-0 items-center gap-2">
-                                <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-border bg-card text-[10px] font-semibold tabular-nums">
+                              <span className="flex min-w-0 items-start gap-2.5">
+                                <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-border bg-card text-[11px] font-semibold tabular-nums text-foreground">
                                   {idx + 1}
                                 </span>
-                                <span className="shrink-0 font-medium text-foreground">
-                                  {item.clause_ref}
-                                </span>
-                                <span className="hidden min-w-0 truncate text-muted-foreground sm:inline">
-                                  · {item.document_title}
+                                <span className="min-w-0">
+                                  <span className="block font-medium text-foreground">
+                                    {item.clause_ref}
+                                    <span className="ml-1.5 font-normal tabular-nums text-muted-foreground">
+                                      p.{item.page}
+                                    </span>
+                                  </span>
+                                  <span className="block text-[12px] leading-snug text-muted-foreground">
+                                    {item.document_title}
+                                  </span>
                                 </span>
                               </span>
-                              <span
-                                className={cn(
-                                  "shrink-0 text-[10px] font-medium uppercase",
-                                  item.doc_status === "active"
-                                    ? "text-status-verified"
-                                    : "text-status-superseded",
-                                )}
-                              >
-                                {item.doc_status}
-                              </span>
+                              <DocStatusBadge
+                                status={item.doc_status}
+                                label={item.doc_status === "active" ? t.activeLabel : t.supersededLabel}
+                              />
                             </button>
                           );
                         })}

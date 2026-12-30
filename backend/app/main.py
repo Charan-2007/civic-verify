@@ -86,9 +86,15 @@ def _fresh_queries_today(db: Session, ip_address: str) -> int:
 
 @app.get("/api/health", response_model=HealthResponse)
 async def health_check(db: Session = Depends(get_db)) -> HealthResponse:
+    doc_count: int | None = None
+    active_doc_count: int | None = None
     try:
         db.execute(text("SELECT 1"))
         db_status = "ok"
+        doc_count = int(db.query(func.count(Document.id)).scalar() or 0)
+        active_doc_count = int(
+            db.query(func.count(Document.id)).filter(Document.status == "active").scalar() or 0
+        )
     except Exception as exc:
         db_status = f"error: {exc}"
 
@@ -100,6 +106,8 @@ async def health_check(db: Session = Depends(get_db)) -> HealthResponse:
         chroma=chroma_status,
         redis=redis_status,
         gemini_configured=settings.gemini_configured,
+        doc_count=doc_count,
+        active_doc_count=active_doc_count,
     )
 
 

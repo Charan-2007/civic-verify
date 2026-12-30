@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { AdminView } from "@/components/AdminView";
 import { CitizenView } from "@/components/CitizenView";
@@ -34,6 +34,7 @@ function App() {
   const [theme, setTheme] = useState<"dark" | "light">(getInitialTheme);
   const [citations, setCitations] = useState<Citation[]>([]);
   const [activeCitationIdx, setActiveCitationIdx] = useState<number | null>(null);
+  const citationTriggerRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -105,7 +106,10 @@ function App() {
                     setCitations(next);
                     setActiveCitationIdx(null);
                   }}
-                  onOpenCitation={(idx) => setActiveCitationIdx(idx)}
+                  onOpenCitation={(idx, triggerEl) => {
+                    if (triggerEl) citationTriggerRef.current = triggerEl;
+                    setActiveCitationIdx(idx);
+                  }}
                 />
               </motion.div>
             )}
@@ -140,6 +144,8 @@ function App() {
             citations={citations}
             activeIndex={activeCitationIdx}
             onSelectIndex={setActiveCitationIdx}
+            lang={lang}
+            returnFocusRef={citationTriggerRef}
           />
         </div>
       </ToastProvider>

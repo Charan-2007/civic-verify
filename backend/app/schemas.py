@@ -80,3 +80,5 @@ class HealthResponse(BaseModel):
     chroma: str
     redis: str
     gemini_configured: bool
+    doc_count: int | None = None
+    active_doc_count: int | None = None

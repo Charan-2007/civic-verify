@@ -72,4 +72,6 @@ export interface HealthStatus {
   chroma: string;
   redis: string;
   gemini_configured: boolean;
+  doc_count?: number | null;
+  active_doc_count?: number | null;
 }
