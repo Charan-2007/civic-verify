@@ -5,6 +5,7 @@ import { CitizenView } from "@/components/CitizenView";
 import { EvidencePanel } from "@/components/EvidencePanel";
 import { Header, type AppTab } from "@/components/Header";
 import { ProofView } from "@/components/ProofView";
+import { ToastProvider } from "@/components/ui/toast";
 import type { Citation, LangCode } from "@/types/api";
 
 function getInitialTheme(): "dark" | "light" {
@@ -78,15 +79,16 @@ function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="flex min-h-[100dvh] flex-col bg-background text-foreground">
-        <Header
-          activeTab={activeTab}
-          onTabChange={handleTabChange}
-          theme={theme}
-          onToggleTheme={handleToggleTheme}
-        />
+      <ToastProvider>
+        <div className="flex min-h-[100dvh] flex-col bg-background text-foreground">
+          <Header
+            activeTab={activeTab}
+            onTabChange={handleTabChange}
+            theme={theme}
+            onToggleTheme={handleToggleTheme}
+          />
 
-        <main className="flex-1">
+          <main className="flex-1 pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">
           <AnimatePresence mode="wait">
             {activeTab === "ask" && (
               <motion.div
@@ -134,12 +136,13 @@ function App() {
           </AnimatePresence>
         </main>
 
-        <EvidencePanel
-          citations={citations}
-          activeIndex={activeCitationIdx}
-          onSelectIndex={setActiveCitationIdx}
-        />
-      </div>
+          <EvidencePanel
+            citations={citations}
+            activeIndex={activeCitationIdx}
+            onSelectIndex={setActiveCitationIdx}
+          />
+        </div>
+      </ToastProvider>
     </MotionConfig>
   );
 }

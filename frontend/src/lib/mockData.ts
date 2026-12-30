@@ -143,16 +143,16 @@ export const SAMPLE_QUESTIONS: Record<LangCode, SampleQuestion[]> = {
 
 export const MOCK_ADMIN_DOCUMENTS: AdminDocument[] = [
   {
-    id: "doc-ptax-2026",
+    id: 3,
     title: "Property Tax Revision Circular No. 42/2026",
     effective_date: "2026-04-01",
     status: "active",
     amendment_relation: "amends",
-    supersedes_id: "doc-ptax-2025",
+    supersedes_id: 1,
     clause_count: 14,
   },
   {
-    id: "doc-ptax-2025",
+    id: 1,
     title: "Property Tax Rebate & Assessment Circular No. 18/2025",
     effective_date: "2025-04-01",
     status: "superseded",
@@ -161,7 +161,7 @@ export const MOCK_ADMIN_DOCUMENTS: AdminDocument[] = [
     clause_count: 12,
   },
   {
-    id: "doc-water-2025",
+    id: 2,
     title: "Groundwater & Borewell Licensing Circular No. 09/2025",
     effective_date: "2025-07-15",
     status: "active",
@@ -245,7 +245,7 @@ function buildVerifiedResponse(lang: LangCode): QueryResponse {
     status: "verified",
     citations: [
       {
-        id: "cit-water-1",
+        id: 201,
         document_title: "Groundwater & Borewell Licensing Circular No. 09/2025",
         clause_ref: "Section 4.1(a)",
         page: 3,
@@ -255,7 +255,7 @@ function buildVerifiedResponse(lang: LangCode): QueryResponse {
           "Every residential applicant seeking permission to sink a new borewell shall remit a non-refundable scrutiny and permit fee of Rs. 1,500/- via the municipal treasury challan.",
       },
       {
-        id: "cit-water-2",
+        id: 202,
         document_title: "Groundwater & Borewell Licensing Circular No. 09/2025",
         clause_ref: "Section 6.2",
         page: 5,
@@ -329,7 +329,7 @@ function buildAmendedResponse(lang: LangCode): QueryResponse {
     status: "amended",
     citations: [
       {
-        id: "cit-ptax-2026",
+        id: 301,
         document_title: "Property Tax Revision Circular No. 42/2026",
         clause_ref: "Clause 2.1",
         page: 1,
@@ -339,7 +339,7 @@ function buildAmendedResponse(lang: LangCode): QueryResponse {
           "In partial modification of Circular No. 18/2025, taxpayers discharging the entire annual demand on or before 30 April shall be eligible for an early-bird rebate of 7% (seven per cent). Demands remaining unpaid after 30 June shall attract simple interest at 2% per month.",
       },
       {
-        id: "cit-ptax-2025",
+        id: 101,
         document_title: "Property Tax Rebate & Assessment Circular No. 18/2025",
         clause_ref: "Clause 3.4",
         page: 2,

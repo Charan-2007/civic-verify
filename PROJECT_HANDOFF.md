@@ -144,6 +144,10 @@ npm run dev -- --host 127.0.0.1 --port 5173
 ---
 
 ## 7. Changelog (Reverse Chronological)
+- **2026-12-30 (Phase 1 — Test Base & Design System on `premium-ui`):**
+  - Created branch `premium-ui` from `main` (leaving `origin/try-heroui` untouched) and added full test harness: `pytest` + `httpx` (`backend/tests/conftest.py`, `backend/tests/test_api_contracts.py` — 7/7 passing on isolated temp SQLite), `vitest` + `@testing-library/react` + `jsdom` (`frontend/vitest.config.ts`, `App.test.tsx`, `AnswerCard.test.tsx`, `status-badge.test.tsx`, `static-audit.test.ts` — 9/9 passing), and `@playwright/test` + `@axe-core/playwright` (`frontend/playwright.config.ts`, `frontend/e2e/phase1.spec.ts`).
+  - Aligned `frontend/src/types/api.ts` (plus `mockData.ts`/`api.ts`) with `backend/app/schemas.py` (`QueryRequest.query`, numeric `Citation.id`, `AdminDocument.id`, `supersedes_id`), fixed Vite `import.meta.dirname` warning, and excluded test files from `tsconfig.app.json`.
+  - Upgraded `index.css` with deep navy-charcoal dark surfaces (default), warm off-white light surfaces, single teal-blue brand accent (`--brand`), type scale (`13/15/17/22/32/44`), Indic line-height (`1.78`), radius tokens (`8/14/20`), and bridged `--aui-*` vars so vendored `@affectui` components match dark mode. Added reusable primitives (`button.tsx`, `input.tsx`, `card.tsx`, `status-badge.tsx`, `skeleton.tsx`, `toast.tsx`) and upgraded `Header.tsx` with a mobile bottom tab bar (`env(safe-area-inset-bottom)`).
 - **2026-12-29 (Final Demo Prep on `main`):**
   - Checked out `main` (keeping `try-heroui` unmerged as backup), verified clean `frontend/dist` build (`991ms`), and created `backend/.env` from `.env.example` (awaiting `GEMINI_API_KEY` for live Gemini RAG; offline fallback verified active).
   - End-to-end smoke test passed: Admin login, PDF upload (`Borewell Licensing Amendment Circular 2026`, `relation_type=replaces`, `target_doc_id=2`), automatic superseding of 2025 circular (`status=superseded`), `HTTP 429` rate-limit verification, and `TE`/`HI` amended queries with verbatim PDF quotes in the Evidence Panel (`0` console errors, `0` overflow).

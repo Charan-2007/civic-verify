@@ -127,12 +127,15 @@ export async function uploadAdminDocument(
   if (USE_MOCK) {
     await delay(800);
     return {
-      id: `doc-mock-${Date.now()}`,
+      id: Date.now(),
       title: payload.title,
       effective_date: payload.effective_date,
       status: "active",
       amendment_relation: payload.relation_type,
-      supersedes_id: payload.relation_type !== "none" ? (payload.target_doc_id ?? null) : null,
+      supersedes_id:
+        payload.relation_type !== "none" && payload.target_doc_id != null
+          ? Number(payload.target_doc_id)
+          : null,
       clause_count: Math.max(4, Math.floor(Math.random() * 14) + 6),
     };
   }
@@ -142,8 +145,8 @@ export async function uploadAdminDocument(
   form.append("title", payload.title);
   form.append("effective_date", payload.effective_date);
   form.append("relation_type", payload.relation_type);
-  if (payload.relation_type !== "none" && payload.target_doc_id) {
-    form.append("target_doc_id", payload.target_doc_id);
+  if (payload.relation_type !== "none" && payload.target_doc_id != null && payload.target_doc_id !== "") {
+    form.append("target_doc_id", String(payload.target_doc_id));
   }
 
   const res = await fetch("/api/admin/documents", {

@@ -7,7 +7,7 @@ export type DocStatus = "active" | "superseded";
 export type AmendmentRelation = "none" | "amends" | "replaces" | "repeals";
 
 export interface Citation {
-  id: string;
+  id: number;
   document_title: string;
   clause_ref: string;
   page: number;
@@ -17,7 +17,7 @@ export interface Citation {
 }
 
 export interface QueryRequest {
-  question: string;
+  query: string;
   lang: LangCode;
 }
 
@@ -42,12 +42,12 @@ export interface LoginResponse {
 }
 
 export interface AdminDocument {
-  id: string;
+  id: number;
   title: string;
   effective_date: string;
   status: DocStatus;
   amendment_relation: AmendmentRelation;
-  supersedes_id: string | null;
+  supersedes_id: number | null;
   clause_count: number;
 }
 
@@ -56,7 +56,7 @@ export interface UploadDocumentPayload {
   title: string;
   effective_date: string;
   relation_type: AmendmentRelation;
-  target_doc_id?: string;
+  target_doc_id?: string | number;
 }
 
 export interface EvalMetrics {
