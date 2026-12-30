@@ -42,6 +42,7 @@
 ## 3. Folder Structure
 ```text
 d:\Civic Verify\
+├── render.yaml                      # Render Blueprint config (FastAPI, health check, optional PG/SQLite)
 ├── AGENTS.md                        # Standing agent rule enforcing PROJECT_HANDOFF.md sync
 ├── PROJECT_HANDOFF.md               # This file (single-read project context & changelog)
 ├── PRODUCT.md                       # Product truth & explicit-brief assumptions (impeccable)
@@ -54,6 +55,7 @@ d:\Civic Verify\
 │   └── skills/impeccable/           # Project-scoped design audit & craft skill
 ├── .agents/skills/                  # Project-scoped emilkowalski/skills (8 UI/motion skills)
 ├── frontend/
+│   ├── vercel.json                  # Vercel SPA rewrite rule (routes /proof, /admin -> index.html)
 │   ├── index.html                   # Dark-default no-flash script, Indic fonts, PWA manifest link
 │   ├── components.json              # shadcn/ui config + @affectui registry
 │   ├── vite.config.ts               # @/* alias + /api proxy to 127.0.0.1:8000
@@ -163,6 +165,10 @@ cd "d:\Civic Verify\frontend"; npm run test:e2e                         # Playwr
 ---
 
 ## 7. Changelog (Reverse Chronological)
+- **2026-12-30 (Render & Vercel Deployment Config on `main`):**
+  - Added `render.yaml` (`rootDir: backend`, `python seed.py && uvicorn app.main:app --host 0.0.0.0 --port $PORT`, `/api/health` check, auto-generated `JWT_SECRET`, optional `DATABASE_URL`/`REDIS_URL`).
+  - Added `frontend/vercel.json` SPA fallback rewrite (`/(.*) -> /index.html`).
+  - Normalized legacy `postgres://` URLs to `postgresql://` in `backend/app/config.py` for Render PostgreSQL compatibility.
 - **2026-12-30 (`eval.py` Honesty Fix & Admin Upload E2E Test on `main`):**
   - Updated `backend/eval.py` to record `offline_mode` per question, report honest top-level `mode` (`live` / `mixed` / `offline`) + `offline_fallback_count`, and added `--clean-corpus` (isolated 3-circular temp DB + ChromaDB with precomputed vector reuse).
   - Verified full live Admin PDF upload E2E (`mc_test_2026_99.pdf` with `relation_type=amends` targeting Doc 3): `HTTP 201`, ChromaDB jumped `11 → 14 indexed`, `doc_count: 4 → 5`, target Doc 3 stayed `active`, live Gemini `Ask` query returned `status=amended` with verbatim `Section 5.1` quote (`mode=live`, `supported=true`), and cleanup restored `chroma: ok (11 indexed)` / `doc_count: 4`.

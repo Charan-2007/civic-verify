@@ -1,0 +1,39 @@
+services:
+  - type: web
+    name: civicverify-backend
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: python seed.py && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: PYTHON_VERSION
+        value: "3.13.3"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: GEMINI_EMBED_MODEL
+        value: gemini-embedding-001
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_EMAIL
+        value: admin@civicverify.gov
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: DAILY_QUERY_LIMIT
+        value: "50"
+      - key: CORS_ORIGINS
+        sync: false
+      - key: CHROMA_DIR
+        value: ./chroma_data
+      # Optional: omit to use local SQLite fallback (ephemeral on Render Free),
+      # or attach a Render PostgreSQL instance and paste its Internal Database URL:
+      # - key: DATABASE_URL
+      #   sync: false
+      # Optional: omit to use in-memory cache fallback:
+      # - key: REDIS_URL
+      #   sync: false

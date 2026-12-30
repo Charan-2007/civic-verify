@@ -47,7 +47,11 @@ class Settings(BaseSettings):
     @property
     def effective_database_url(self) -> str:
         url = (self.DATABASE_URL or "").strip()
-        return url if url else "sqlite:///./civicverify.db"
+        if not url:
+            return "sqlite:///./civicverify.db"
+        if url.startswith("postgres://"):
+            return "postgresql://" + url[len("postgres://") :]
+        return url
 
     @property
     def is_sqlite(self) -> bool:
