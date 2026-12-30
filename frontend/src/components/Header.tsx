@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { BarChart3, HelpCircle, Moon, Search, Shield, Sun } from "lucide-react";
 import pkg from "../../package.json";
@@ -35,6 +36,9 @@ const NAV_LABELS: Record<LangCode, Record<AppTab, string>> = {
   KN: { ask: "ಕೇಳಿ", proof: "ಪುರಾವೆ", admin: "ಆಡಳಿತ" },
 };
 
+const FONT_SCALES = [14, 16, 18, 20] as const;
+const FONT_SCALE_KEY = "cv-font-scale";
+
 export function Header({
   activeTab,
   onTabChange,
@@ -43,6 +47,28 @@ export function Header({
   lang,
   onOpenGuide,
 }: HeaderProps) {
+  const [fontScaleIdx, setFontScaleIdx] = useState<number>(() => {
+    try {
+      const saved = Number(window.localStorage.getItem(FONT_SCALE_KEY));
+      if (Number.isInteger(saved) && saved >= 0 && saved < FONT_SCALES.length) {
+        return saved;
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return 1; // 16px default
+  });
+
+  useEffect(() => {
+    const px = FONT_SCALES[fontScaleIdx];
+    document.documentElement.style.fontSize = `${px}px`;
+    try {
+      window.localStorage.setItem(FONT_SCALE_KEY, String(fontScaleIdx));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [fontScaleIdx]);
+
   const guideLabel = GUIDE_STRINGS[lang].guideButton;
   const navLabels = NAV_LABELS[lang];
   return (
@@ -63,30 +89,13 @@ export function Header({
             )}
             aria-label="CivicVerify home"
           >
-            <span className="flex h-7 w-7 items-center justify-center rounded-[var(--radius-control)] border border-brand-border bg-brand-muted text-brand">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                className="h-4 w-4"
-                aria-hidden="true"
-              >
-                <path
-                  d="M12 2.5 4.5 5.6v5.9c0 4.6 3.2 8.9 7.5 10.5 4.3-1.6 7.5-5.9 7.5-10.5V5.6L12 2.5Z"
-                  fill="currentColor"
-                  fillOpacity="0.14"
-                  stroke="currentColor"
-                  strokeWidth="1.75"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="m8.7 12.1 2.2 2.2 4.6-4.8"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </span>
+            <img
+              src={theme === "dark" ? "/logo-dark.png" : "/logo-light.png"}
+              alt=""
+              width={28}
+              height={28}
+              className="h-7 w-7 shrink-0 rounded-[var(--radius-control)] object-cover"
+            />
             <span className="text-[15px] font-semibold tracking-tight text-foreground">
               CivicVerify
             </span>
@@ -145,8 +154,44 @@ export function Header({
             })}
           </nav>
 
-          {/* Right actions: ? Guide + Theme toggle */}
+          {/* Right actions: A-/A/A+ font size + ? Guide + Theme toggle */}
           <div className="flex shrink-0 items-center gap-1">
+            <div
+              role="group"
+              aria-label="Text size"
+              className="hidden items-center rounded-[var(--radius-control)] border border-border bg-muted/50 p-0.5 sm:flex"
+            >
+              <button
+                type="button"
+                disabled={fontScaleIdx === 0}
+                onClick={() => setFontScaleIdx((i) => Math.max(0, i - 1))}
+                aria-label="Decrease text size"
+                title="Smaller text"
+                className="inline-flex h-7 w-7 items-center justify-center rounded text-[11px] font-semibold text-muted-foreground transition-colors hover:bg-background hover:text-foreground disabled:opacity-35"
+              >
+                A-
+              </button>
+              <button
+                type="button"
+                onClick={() => setFontScaleIdx(1)}
+                aria-label="Reset text size"
+                title="Default text size"
+                className="inline-flex h-7 w-7 items-center justify-center rounded text-[12px] font-semibold text-foreground transition-colors hover:bg-background"
+              >
+                A
+              </button>
+              <button
+                type="button"
+                disabled={fontScaleIdx === FONT_SCALES.length - 1}
+                onClick={() => setFontScaleIdx((i) => Math.min(FONT_SCALES.length - 1, i + 1))}
+                aria-label="Increase text size"
+                title="Larger text"
+                className="inline-flex h-7 w-7 items-center justify-center rounded text-[13px] font-semibold text-muted-foreground transition-colors hover:bg-background hover:text-foreground disabled:opacity-35"
+              >
+                A+
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={onOpenGuide}

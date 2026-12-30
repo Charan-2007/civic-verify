@@ -599,3 +599,52 @@ def get_eval_metrics(db: Session = Depends(get_db)) -> EvalResponse:
         total_questions=latest.total_questions,
         updated_at=latest.updated_at,
     )
+
+
+_TTS_VOICES = {
+    "EN": "en-IN-NeerjaNeural",
+    "TE": "te-IN-ShrutiNeural",
+    "HI": "hi-IN-SwaraNeural",
+    "TA": "ta-IN-PallaviNeural",
+    "KN": "kn-IN-SapnaNeural",
+}
+
+
+@app.post("/api/tts")
+async def synthesize_speech(request: Request):
+    """Stream natural neural MP3 speech via edge-tts for the given text and language."""
+    from fastapi.responses import StreamingResponse
+    from pydantic import BaseModel
+
+    try:
+        payload = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON payload.")
+
+    text_input = str((payload or {}).get("text") or "").strip()[:1800]
+    lang = str((payload or {}).get("lang") or "EN").strip().upper()
+    if not text_input:
+        raise HTTPException(status_code=400, detail="Text is required.")
+    voice = _TTS_VOICES.get(lang, _TTS_VOICES["EN"])
+
+    try:
+        import edge_tts
+
+        communicate = edge_tts.Communicate(text_input, voice)
+
+        async def audio_stream():
+            async for chunk in communicate.stream():
+                if chunk.get("type") == "audio" and chunk.get("data"):
+                    yield chunk["data"]
+
+        return StreamingResponse(
+            audio_stream(),
+            media_type="audio/mpeg",
+            headers={"Cache-Control": "public, max-age=3600"},
+        )
+    except Exception as exc:
+        logger.warning("TTS synthesis failed (%s): %s", voice, exc)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Neural TTS temporarily unavailable; use browser speech fallback.",
+        )

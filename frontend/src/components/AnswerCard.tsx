@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import {
   ArrowRight,
@@ -7,9 +7,12 @@ import {
   Copy,
   FileSearch,
   FileText,
+  Loader2,
   Printer,
   Share2,
   ShieldCheck,
+  Square,
+  Volume2,
   Zap,
 } from "lucide-react";
 import { DocStatusBadge, StatusBadge } from "@/components/ui/status-badge";
@@ -118,8 +121,79 @@ export function AnswerCard({
   onFollowUpClick,
 }: AnswerCardProps) {
   const [copied, setCopied] = useState(false);
+  const [ttsState, setTtsState] = useState<"idle" | "loading" | "playing">("idle");
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioUrlRef = useRef<string | null>(null);
   const { showToast } = useToast();
   const t = UI_STRINGS[lang];
+
+  const stopTts = () => {
+    try {
+      audioRef.current?.pause();
+      if (audioRef.current) audioRef.current.currentTime = 0;
+    } catch {
+      // Ignore
+    }
+    if (audioUrlRef.current) {
+      URL.revokeObjectURL(audioUrlRef.current);
+      audioUrlRef.current = null;
+    }
+    try {
+      window.speechSynthesis?.cancel();
+    } catch {
+      // Ignore
+    }
+    setTtsState("idle");
+  };
+
+  useEffect(() => {
+    return () => stopTts();
+  }, []);
+
+  const handleToggleTts = async () => {
+    if (ttsState === "playing" || ttsState === "loading") {
+      stopTts();
+      return;
+    }
+    const textToSpeak = `${response.answer}${response.action_step ? `. ${response.action_step}` : ""}`;
+    setTtsState("loading");
+    try {
+      const apiBase = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
+      const res = await fetch(`${apiBase}/api/tts`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: textToSpeak, lang }),
+      });
+      if (!res.ok) throw new Error(`TTS HTTP ${res.status}`);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      audioUrlRef.current = url;
+      const audio = new Audio(url);
+      audioRef.current = audio;
+      audio.onended = () => stopTts();
+      audio.onerror = () => stopTts();
+      await audio.play();
+      setTtsState("playing");
+    } catch {
+      // Graceful fallback to browser SpeechSynthesis
+      try {
+        if ("speechSynthesis" in window) {
+          const utter = new SpeechSynthesisUtterance(textToSpeak);
+          utter.lang = t.bcp47;
+          utter.onend = () => setTtsState("idle");
+          utter.onerror = () => setTtsState("idle");
+          window.speechSynthesis.cancel();
+          window.speechSynthesis.speak(utter);
+          setTtsState("playing");
+          return;
+        }
+      } catch {
+        // Ignore fallback failure
+      }
+      setTtsState("idle");
+      showToast("Voice playback unavailable in this browser.");
+    }
+  };
 
   const activeCitations = response.citations.filter((c) => c.doc_status === "active");
   const supersededCitations = response.citations.filter((c) => c.doc_status === "superseded");
@@ -422,6 +496,28 @@ export function AnswerCard({
         >
           <Share2 className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
           <span>{t.share}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => void handleToggleTts()}
+          aria-label={ttsState === "playing" ? "Stop reading answer" : "Listen to answer"}
+          className={cn(
+            "inline-flex min-h-[40px] items-center gap-1.5 rounded-[var(--radius-control)] border px-3 text-[13px] font-medium",
+            "transition-colors active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            ttsState === "playing"
+              ? "border-brand-border bg-brand-muted text-brand"
+              : "border-border bg-background text-foreground hover:bg-muted",
+          )}
+        >
+          {ttsState === "loading" ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" aria-hidden="true" />
+          ) : ttsState === "playing" ? (
+            <Square className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+          ) : (
+            <Volume2 className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+          )}
+          <span>{ttsState === "playing" ? "Stop" : ttsState === "loading" ? "Loading…" : "Listen"}</span>
         </button>
 
         <button

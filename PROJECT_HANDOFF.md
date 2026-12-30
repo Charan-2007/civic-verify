@@ -165,6 +165,11 @@ cd "d:\Civic Verify\frontend"; npm run test:e2e                         # Playwr
 ---
 
 ## 7. Changelog (Reverse Chronological)
+- **2026-12-31 (`v1.2.0` — Theme Logos, Neural TTS Speaker Button & `A-`/`A`/`A+` Scaling on `main`):**
+  - Cropped Gemini sparkle watermark from both uploaded logo images and exported `frontend/public/logo-light.png` & `frontend/public/logo-dark.png` (256×256 PNGs); updated `Header.tsx` to swap logos automatically with theme.
+  - Added `edge-tts>=6.1.0` to `backend/requirements.txt` and `POST /api/tts` streaming neural MP3 voices (`en-IN-NeerjaNeural`, `te-IN-ShrutiNeural`, `hi-IN-SwaraNeural`, `ta-IN-PallaviNeural`, `kn-IN-SapnaNeural`). Added a **Listen / Stop** Speaker button in `AnswerCard.tsx` with automatic browser `speechSynthesis` fallback.
+  - Added persistent **`A-` / `A` / `A+`** font-size controls (`14px`–`20px`, saved in `localStorage('cv-font-scale')`) in `Header.tsx`.
+  - Bumped `frontend/package.json` to **`"version": "1.2.0"`**.
 - **2026-12-31 (`v1.1.2` — Localized Demo Circular Titles & Header Overflow Hardening on `main`):**
   - Added `CIRCULAR_TITLES_BY_CODE` (`MC/PT/2026-03`, `MC/WS/2026-05`, `MC/PT/2025-14`, `MC/WS/2025-08`) across `EN`, `TE`, `HI`, `TA`, and `KN` in `CitizenView.tsx`, keeping the original title as fallback for newly uploaded Admin PDFs.
   - Added `whitespace-nowrap`, `shrink-0`, and responsive padding (`px-2.5 lg:px-3.5`) to desktop nav links in `Header.tsx` so longer Telugu/Tamil nav labels never clip right-side controls.
