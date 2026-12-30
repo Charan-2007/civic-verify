@@ -144,6 +144,10 @@ npm run dev -- --host 127.0.0.1 --port 5173
 ---
 
 ## 7. Changelog (Reverse Chronological)
+- **2026-12-30 (Phase 5 — Code-Splitting, PWA & Verification on `premium-ui`):**
+  - Lazy-loaded `ProofView` (`14.71 kB` / gzip `4.28 kB`) and `AdminView` (`169.68 kB` / gzip `50.74 kB`) via `React.lazy` + `Suspense` in `App.tsx`, shrinking the initial `/` JS bundle from `710.42 kB` (gzip `221.44 kB`) in Phase 0 down to `577.52 kB` (gzip `182.74 kB`).
+  - Added installable PWA manifest (`frontend/public/manifest.webmanifest`), original SVG icon (`frontend/public/icon.svg`), and app-shell-only service worker (`frontend/public/sw.js`) that explicitly skips `/api/*` so stale legal answers are never cached offline. Registered in `main.tsx` (prod only) and linked in `index.html`.
+  - Clean Playwright E2E + `@axe-core/playwright` run passed `7/7` (`34.9s`) across both dark and light modes and `360/375/768/1440px` viewports.
 - **2026-12-30 (Phase 4 — Proof Benchmark & Admin Polish on `premium-ui`):**
   - Added 50-question evaluation suite (`backend/eval_questions.json`: 10 each of `answerable`, `cross_language`, `amendment`, `no_evidence`, `fake_citation`) and real runner `backend/eval.py` saving results to `backend/eval_results.json`. Removed hardcoded fallback scores from `main.py` (`GET /api/eval`) and fake seed rows from `seed.py`.
   - Real baseline run (`offline / offline-deterministic`): `40/50 passed`, `Top-3=73.3%`, `Faithfulness=100.0%`, `ExactQuote=100.0%`, `Refusals=90.0%` (native-script Indic keyword misses honestly reported).

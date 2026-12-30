@@ -1,12 +1,32 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { AdminView } from "@/components/AdminView";
 import { CitizenView } from "@/components/CitizenView";
 import { EvidencePanel } from "@/components/EvidencePanel";
 import { Header, type AppTab } from "@/components/Header";
-import { ProofView } from "@/components/ProofView";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ToastProvider } from "@/components/ui/toast";
 import type { Citation, LangCode } from "@/types/api";
+
+const ProofView = lazy(() =>
+  import("@/components/ProofView").then((m) => ({ default: m.ProofView })),
+);
+const AdminView = lazy(() =>
+  import("@/components/AdminView").then((m) => ({ default: m.AdminView })),
+);
+
+function RouteFallback() {
+  return (
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 px-4 py-8 sm:px-6">
+      <Skeleton className="h-7 w-48" />
+      <Skeleton className="h-4 w-72" />
+      <div className="grid grid-cols-1 gap-4 pt-2 sm:grid-cols-3">
+        <Skeleton className="h-28 w-full" />
+        <Skeleton className="h-28 w-full" />
+        <Skeleton className="h-28 w-full" />
+      </div>
+    </div>
+  );
+}
 
 function getInitialTheme(): "dark" | "light" {
   if (typeof document === "undefined") return "dark";
@@ -122,7 +142,9 @@ function App() {
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
               >
-                <ProofView onNavigateAsk={() => handleTabChange("ask")} />
+                <Suspense fallback={<RouteFallback />}>
+                  <ProofView onNavigateAsk={() => handleTabChange("ask")} />
+                </Suspense>
               </motion.div>
             )}
 
@@ -134,7 +156,9 @@ function App() {
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
               >
-                <AdminView onNavigateAsk={() => handleTabChange("ask")} />
+                <Suspense fallback={<RouteFallback />}>
+                  <AdminView onNavigateAsk={() => handleTabChange("ask")} />
+                </Suspense>
               </motion.div>
             )}
           </AnimatePresence>
