@@ -165,7 +165,7 @@ function App() {
                 transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
               >
                 <Suspense fallback={<RouteFallback />}>
-                  <ProofView onNavigateAsk={() => handleTabChange("ask")} />
+                  <ProofView lang={lang} onNavigateAsk={() => handleTabChange("ask")} />
                 </Suspense>
               </motion.div>
             )}

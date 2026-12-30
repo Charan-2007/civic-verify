@@ -165,6 +165,10 @@ cd "d:\Civic Verify\frontend"; npm run test:e2e                         # Playwr
 ---
 
 ## 7. Changelog (Reverse Chronological)
+- **2026-12-31 (`v1.2.2` — Full ProofView Localization & `mixed` Mode Badge Fix on `main`):**
+  - Passed `lang={lang}` from `App.tsx` to `ProofView.tsx` and localized headings, subtitle, `Try Live Query`, run summary strip, mode badges (`Live Gemini RAG` / `Mixed mode` / `Offline keyword baseline`), all 4 KPI cards, and `Verification Method` Steps 1–4 across `EN`, `TE`, `HI`, `TA`, and `KN`.
+  - Fixed `ProofView.tsx` mode badge so `metrics.mode === "mixed"` displays **`Mixed mode`** instead of mislabeling it as `"Offline keyword baseline"`.
+  - Bumped `frontend/package.json` to **`"version": "1.2.2"`**.
 - **2026-12-31 (`v1.2.1` — Benchmark Results Sync & Original English Quote Toggle on `main`):**
   - Committed fresh `backend/eval_results.json` from `eval.py --clean-corpus` (`mixed / gemini-3.5-flash-lite`, `fallbacks=10`: `31/50 passed`, **`Top-3=86.7%`**, **`Faithfulness=94.4%`**, **`ExactQuote=100.0%`**, **`Refusals=100.0%`**).
   - Added compact `Show original English quote` / `Hide original English quote` toggle inside `AnswerCard.tsx` Source Clauses for non-English sessions so judges can verify exact character-for-character PDF citations inline.

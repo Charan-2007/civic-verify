@@ -18,11 +18,180 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { fetchEvalMetrics } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import type { EvalCaseItem, EvalMetrics } from "@/types/api";
+import type { EvalCaseItem, EvalMetrics, LangCode } from "@/types/api";
 
 interface ProofViewProps {
   onNavigateAsk: () => void;
+  lang?: LangCode;
 }
+
+const PROOF_COPY: Record<
+  LangCode,
+  {
+    backToAsk: string;
+    title: string;
+    subtitlePrefix: string;
+    subtitleSuffix: string;
+    tryLiveQuery: string;
+    runDate: string;
+    questions: string;
+    passed: string;
+    model: string;
+    modeLive: string;
+    modeMixed: string;
+    modeOffline: string;
+    kpi: {
+      top3: [string, string];
+      faithfulness: [string, string];
+      exactQuote: [string, string];
+      refusals: [string, string];
+    };
+    methodTitle: string;
+    stepPrefix: string;
+    steps: Array<{ title: string; detail: string }>;
+  }
+> = {
+  EN: {
+    backToAsk: "Back to Ask",
+    title: "Verification Benchmark",
+    subtitlePrefix: "Real scores measured by",
+    subtitleSuffix: "— including failures.",
+    tryLiveQuery: "Try Live Query",
+    runDate: "Run date:",
+    questions: "Questions:",
+    passed: "passed",
+    model: "Model:",
+    modeLive: "Live Gemini RAG",
+    modeMixed: "Mixed mode",
+    modeOffline: "Offline keyword baseline",
+    kpi: {
+      top3: ["Top-3 Retrieval", "Expected source circular retrieved inside top 3 matches."],
+      faithfulness: ["Claim Faithfulness", "Verified claims grounded by exact quotes & fake claims rejected."],
+      exactQuote: ["Exact Quote Match", "Quotes verified character-for-character inside the PDF clause."],
+      refusals: ["Correct Refusals", "Out-of-scope questions safely refused with no fabricated citations."],
+    },
+    methodTitle: "Verification Method",
+    stepPrefix: "Step",
+    steps: [
+      { title: "Find clause", detail: "Hybrid keyword + vector search over active circulars." },
+      { title: "Check amendments", detail: "Pairs amending circulars with superseded targets and skips future-dated rules." },
+      { title: "Match quote", detail: "Verifies exact substring quotes AND numeric/keyword claim grounding." },
+      { title: "Answer or refuse", detail: "Drops unsupported claims; refuses if the primary claim fails." },
+    ],
+  },
+  TE: {
+    backToAsk: "అడగండి పేజీకి తిరిగి",
+    title: "ధృవీకరణ బెంచ్‌మార్క్",
+    subtitlePrefix: "నిజమైన స్కోర్లు కొలిచినది:",
+    subtitleSuffix: "— విఫలమైన కేసులతో సహా.",
+    tryLiveQuery: "లైవ్ ప్రశ్న అడగండి",
+    runDate: "రన్ తేదీ:",
+    questions: "ప్రశ్నలు:",
+    passed: "ఉత్తీర్ణత",
+    model: "మోడల్:",
+    modeLive: "లైవ్ Gemini RAG",
+    modeMixed: "మిశ్రమ మోడ్",
+    modeOffline: "ఆఫ్‌లైన్ కీవర్డ్ బేస్‌లైన్",
+    kpi: {
+      top3: ["టాప్-3 శోధన", "టాప్ 3 ఫలితాలలో సరైన సర్క్యులర్ లభ్యమైంది."],
+      faithfulness: ["దావా విశ్వసనీయత", "ఖచ్చితమైన ఉల్లేఖనాలతో ధృవీకరించబడిన దావాలు & నకిలీ దావాలు తిరస్కరించబడ్డాయి."],
+      exactQuote: ["ఖచ్చితమైన ఉల్లేఖన సరిపోలిక", "PDF నిబంధనలో అక్షరం అక్షరం సరిపోలిన ఉల్లేఖనాలు."],
+      refusals: ["సరైన తిరస్కరణలు", "పరిధి బయట ఉన్న ప్రశ్నలకు నకిలీ ఆధారాలు లేకుండా సురక్షితంగా తిరస్కరణ."],
+    },
+    methodTitle: "ధృవీకరణ విధానం",
+    stepPrefix: "దశ",
+    steps: [
+      { title: "నిబంధనను కనుగొనండి", detail: "సక్రియ సర్క్యులర్‌లలో హైబ్రిడ్ కీవర్డ్ + వెక్టర్ శోధన." },
+      { title: "సవరణలను తనిఖీ చేయండి", detail: "సవరణ సర్క్యులర్‌లను పాత వాటితో జతచేస్తుంది; భవిష్యత్ తేదీ నియమాలను దాటవేస్తుంది." },
+      { title: "ఉల్లేఖన సరిపోలిక", detail: "ఖచ్చితమైన ఉల్లేఖనాలతో పాటు సంఖ్య/కీవర్డ్ ఆధారాలను ధృవీకరిస్తుంది." },
+      { title: "సమాధానం లేదా తిరస్కరణ", detail: "ఆధారం లేని దావాలను తొలగిస్తుంది; ప్రధాన దావా విఫలమైతే తిరస్కరిస్తుంది." },
+    ],
+  },
+  HI: {
+    backToAsk: "पूछें पृष्ठ पर वापस",
+    title: "सत्यापन बेंचमार्क",
+    subtitlePrefix: "द्वारा मापे गए वास्तविक स्कोर:",
+    subtitleSuffix: "— विफलताओं सहित।",
+    tryLiveQuery: "लाइव प्रश्न पूछें",
+    runDate: "रन तिथि:",
+    questions: "प्रश्न:",
+    passed: "उत्तीर्ण",
+    model: "मॉडल:",
+    modeLive: "लाइव Gemini RAG",
+    modeMixed: "मिश्रित मोड",
+    modeOffline: "ऑफ़लाइन कीवर्ड बेसलाइन",
+    kpi: {
+      top3: ["टॉप-3 पुनर्प्राप्ति", "शीर्ष 3 परिणामों में अपेक्षित स्रोत परिपत्र मिला।"],
+      faithfulness: ["दावा विश्वसनीयता", "सटीक उद्धरणों द्वारा प्रमाणित दावे और नकली दावे अस्वीकृत।"],
+      exactQuote: ["सटीक उद्धरण मिलान", "PDF खंड में अक्षरशः सत्यापित उद्धरण।"],
+      refusals: ["सही अस्वीकृतियाँ", "दायरे से बाहर के प्रश्नों को बिना गढ़े उद्धरणों के सुरक्षित रूप से अस्वीकार किया गया।"],
+    },
+    methodTitle: "सत्यापन विधि",
+    stepPrefix: "चरण",
+    steps: [
+      { title: "खंड खोजें", detail: "सक्रिय परिपत्रों में हाइब्रिड कीवर्ड + वेक्टर खोज।" },
+      { title: "संशोधन जांचें", detail: "संशोधित परिपत्रों को पुराने से जोड़ता है और भविष्य की तिथियों को छोड़ता है।" },
+      { title: "उद्धरण मिलान", detail: "सटीक सबस्ट्रिंग उद्धरण और संख्या/कीवर्ड आधार सत्यापित करता है।" },
+      { title: "उत्तर या अस्वीकृति", detail: "असमर्थित दावे हटाता है; मुख्य दावा विफल होने पर अस्वीकार करता है।" },
+    ],
+  },
+  TA: {
+    backToAsk: "கேள் பக்கத்திற்குத் திரும்பு",
+    title: "சரிபார்ப்பு அளவுகோல்",
+    subtitlePrefix: "மூலம் அளக்கப்பட்ட உண்மையான மதிப்பெண்கள்:",
+    subtitleSuffix: "— தோல்விகள் உட்பட.",
+    tryLiveQuery: "நேரலைக் கேள்வி கேளுங்கள்",
+    runDate: "இயக்கப்பட்ட தேதி:",
+    questions: "கேள்விகள்:",
+    passed: "தேர்ச்சி",
+    model: "மாதிரி:",
+    modeLive: "நேரலை Gemini RAG",
+    modeMixed: "கலப்பு முறை",
+    modeOffline: "ஆஃப்லைன் முக்கியச்சொல் அடிப்படை",
+    kpi: {
+      top3: ["முதல்-3 மீட்டெடுப்பு", "முதல் 3 முடிவுகளில் எதிர்பார்க்கப்படும் சுற்றறிக்கை கிடைத்தது."],
+      faithfulness: ["கூற்று நம்பகத்தன்மை", "துல்லியமான மேற்கோள்களால் உறுதிப்படுத்தப்பட்ட கூற்றுகள் மற்றும் போலி கூற்றுகள் நிராகரிக்கப்பட்டன."],
+      exactQuote: ["துல்லியமான மேற்கோள் பொருத்தம்", "PDF பிரிவில் எழுத்து எழுத்தாக சரிபார்க்கப்பட்ட மேற்கோள்கள்."],
+      refusals: ["சரியான மறுப்புகள்", "எல்லைக்கு அப்பாற்பட்ட கேள்விகளுக்கு போலி மேற்கோள்களின்றி பாதுகாப்பான மறுப்பு."],
+    },
+    methodTitle: "சரிபார்ப்பு முறை",
+    stepPrefix: "படி",
+    steps: [
+      { title: "பிரிவைக் கண்டறி", detail: "நடப்பு சுற்றறிக்கைகளில் கலப்பு முக்கியச்சொல் + வெக்டர் தேடல்." },
+      { title: "திருத்தங்களைச் சரிபார்", detail: "திருத்த சுற்றறிக்கைகளை பழையவற்றுடன் இணைக்கிறது; எதிர்கால விதிகளை தவிர்க்கிறது." },
+      { title: "மேற்கோள் பொருத்தம்", detail: "துல்லியமான மேற்கோள் மற்றும் எண்/முக்கியச்சொல் ஆதாரத்தை உறுதிப்படுத்துகிறது." },
+      { title: "பதில் அல்லது மறுப்பு", detail: "ஆதாரமற்ற கூற்றுகளை நீக்குகிறது; முதன்மைக் கூற்று தோல்வியுற்றால் மறுக்கிறது." },
+    ],
+  },
+  KN: {
+    backToAsk: "ಕೇಳಿ ಪುಟಕ್ಕೆ ಹಿಂತಿರುಗಿ",
+    title: "ಪರಿಶೀಲನಾ ಮಾನದಂಡ",
+    subtitlePrefix: "ಮೂಲಕ ಅಳೆಯಲಾದ ನೈಜ ಅಂಕಗಳು:",
+    subtitleSuffix: "— ವೈಫಲ್ಯಗಳು ಸೇರಿದಂತೆ.",
+    tryLiveQuery: "ಲೈವ್ ಪ್ರಶ್ನೆ ಕೇಳಿ",
+    runDate: "ರನ್ ದಿನಾಂಕ:",
+    questions: "ಪ್ರಶ್ನೆಗಳು:",
+    passed: "ಉತ್ತೀರ್ಣ",
+    model: "ಮಾದರಿ:",
+    modeLive: "ಲೈವ್ Gemini RAG",
+    modeMixed: "ಮಿಶ್ರ ಮೋಡ್",
+    modeOffline: "ಆಫ್‌ಲೈನ್ ಕೀವರ್ಡ್ ಬೇಸ್‌ಲೈನ್",
+    kpi: {
+      top3: ["ಟಾಪ್-3 ಹುಡುಕಾಟ", "ಮೊದಲ 3 ಫಲಿತಾಂಶಗಳಲ್ಲಿ ನಿರೀಕ್ಷಿತ ಮೂಲ ಸುತ್ತೋಲೆ ಲಭ್ಯವಾಯಿತು."],
+      faithfulness: ["ಹಕ್ಕು ವಿಶ್ವಾಸಾರ್ಹತೆ", "ನಿಖರವಾದ ಉಲ್ಲೇಖಗಳಿಂದ ದೃಢಪಡಿಸಲಾದ ಹಕ್ಕುಗಳು ಮತ್ತು ನಕಲಿ ಹಕ್ಕುಗಳನ್ನು ತಿರಸ್ಕರಿಸಲಾಗಿದೆ."],
+      exactQuote: ["ನಿಖರ ಉಲ್ಲೇಖ ಹೊಂದಾಣಿಕೆ", "PDF ವಿಭಾಗದಲ್ಲಿ ಅಕ್ಷರಶಃ ಪರಿಶೀಲಿಸಿದ ಉಲ್ಲೇಖಗಳು."],
+      refusals: ["ಸರಿಯಾದ ನಿರಾಕರಣೆಗಳು", "ವ್ಯಾಪ್ತಿಯಿಂದ ಹೊರಗಿರುವ ಪ್ರಶ್ನೆಗಳಿಗೆ ಸುಳ್ಳು ಉಲ್ಲೇಖಗಳಿಲ್ಲದೆ ಸುರಕ್ಷಿತ ನಿರಾಕರಣೆ."],
+    },
+    methodTitle: "ಪರಿಶೀಲನಾ ವಿಧಾನ",
+    stepPrefix: "ಹಂತ",
+    steps: [
+      { title: "ವಿಭಾಗವನ್ನು ಹುಡುಕಿ", detail: "ಸಕ್ರಿಯ ಸುತ್ತೋಲೆಗಳಲ್ಲಿ ಹೈಬ್ರಿಡ್ ಕೀವರ್ಡ್ + ವೆಕ್ಟರ್ ಹುಡುಕಾಟ." },
+      { title: "ತಿದ್ದುಪಡಿಗಳನ್ನು ಪರಿಶೀಲಿಸಿ", detail: "ತಿದ್ದುಪಡಿ ಸುತ್ತೋಲೆಗಳನ್ನು ಹಳೆಯದರೊಂದಿಗೆ ಜೋಡಿಸುತ್ತದೆ; ಭವಿಷ್ಯದ ನಿಯಮಗಳನ್ನು ಬಿಡುತ್ತದೆ." },
+      { title: "ಉಲ್ಲೇಖ ಹೊಂದಾಣಿಕೆ", detail: "ನಿಖರವಾದ ಉಲ್ಲೇಖ ಮತ್ತು ಸಂಖ್ಯೆ/ಕೀವರ್ಡ್ ಆಧಾರವನ್ನು ಪರಿಶೀಲಿಸುತ್ತದೆ." },
+      { title: "ಉತ್ತರ ಅಥವಾ ನಿರಾಕರಣೆ", detail: "ಆಧಾರವಿಲ್ಲದ ಹಕ್ಕುಗಳನ್ನು ತೆಗೆದುಹಾಕುತ್ತದೆ; ಪ್ರಮುಖ ಹಕ್ಕು ವಿಫಲವಾದರೆ ನಿರಾಕರಿಸುತ್ತದೆ." },
+    ],
+  },
+};
 
 type ResultFilter = "all" | "passed" | "failed";
 type CategoryFilter =
@@ -78,7 +247,8 @@ function formatUpdatedAt(iso: string | null): string {
   });
 }
 
-export function ProofView({ onNavigateAsk }: ProofViewProps) {
+export function ProofView({ onNavigateAsk, lang = "EN" }: ProofViewProps) {
+  const pc = PROOF_COPY[lang];
   const [metrics, setMetrics] = useState<EvalMetrics | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -127,27 +297,27 @@ export function ProofView({ onNavigateAsk }: ProofViewProps) {
   const cards = isMeasured && metrics
     ? [
         {
-          label: "Top-3 Retrieval",
+          label: pc.kpi.top3[0],
           value: metrics.top3_retrieval,
-          note: "Expected source circular retrieved inside top 3 matches.",
+          note: pc.kpi.top3[1],
           icon: FileSearch,
         },
         {
-          label: "Claim Faithfulness",
+          label: pc.kpi.faithfulness[0],
           value: metrics.claim_faithfulness,
-          note: "Verified claims grounded by exact quotes & fake claims rejected.",
+          note: pc.kpi.faithfulness[1],
           icon: CheckCircle2,
         },
         {
-          label: "Exact Quote Match",
+          label: pc.kpi.exactQuote[0],
           value: metrics.exact_quote_match,
-          note: "Quotes verified character-for-character inside the PDF clause.",
+          note: pc.kpi.exactQuote[1],
           icon: Quote,
         },
         {
-          label: "Correct Refusals",
+          label: pc.kpi.refusals[0],
           value: metrics.correct_refusals ?? null,
-          note: "Out-of-scope questions safely refused with no fabricated citations.",
+          note: pc.kpi.refusals[1],
           icon: ShieldBan,
         },
       ]
@@ -164,13 +334,13 @@ export function ProofView({ onNavigateAsk }: ProofViewProps) {
             className="inline-flex w-fit items-center gap-1 rounded-[var(--radius-control)] text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Back to Ask</span>
+            <span>{pc.backToAsk}</span>
           </button>
           <h1 className="text-[22px] font-semibold tracking-tight text-foreground sm:text-[28px]">
-            Verification Benchmark
+            {pc.title}
           </h1>
           <p className="text-[15px] text-muted-foreground">
-            Real scores measured by <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[13px]">backend/eval.py</code> — including failures.
+            {pc.subtitlePrefix} <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[13px]">backend/eval.py</code> {pc.subtitleSuffix}
           </p>
         </div>
 
@@ -179,7 +349,7 @@ export function ProofView({ onNavigateAsk }: ProofViewProps) {
           onClick={onNavigateAsk}
           className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-[var(--radius-control)] bg-primary px-4 text-[13px] font-semibold text-primary-foreground transition-colors hover:bg-brand-hover active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <span>Try Live Query</span>
+          <span>{pc.tryLiveQuery}</span>
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
@@ -228,21 +398,21 @@ export function ProofView({ onNavigateAsk }: ProofViewProps) {
             {/* Metadata strip */}
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[var(--radius-card)] border border-border bg-card px-4 py-3 text-[13px]">
               <span>
-                <strong className="font-medium text-foreground">Run date:</strong>{" "}
+                <strong className="font-medium text-foreground">{pc.runDate}</strong>{" "}
                 <span className="tabular-nums text-muted-foreground">
                   {formatUpdatedAt(metrics.updated_at)}
                 </span>
               </span>
               <span>
-                <strong className="font-medium text-foreground">Questions:</strong>{" "}
+                <strong className="font-medium text-foreground">{pc.questions}</strong>{" "}
                 <span className="tabular-nums text-muted-foreground">
                   {metrics.total_questions}
-                  {metrics.passed_count != null ? ` (${metrics.passed_count} passed)` : ""}
+                  {metrics.passed_count != null ? ` (${metrics.passed_count} ${pc.passed})` : ""}
                 </span>
               </span>
               {metrics.model && (
                 <span>
-                  <strong className="font-medium text-foreground">Model:</strong>{" "}
+                  <strong className="font-medium text-foreground">{pc.model}</strong>{" "}
                   <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[12px] text-foreground">
                     {metrics.model}
                   </code>
@@ -257,7 +427,11 @@ export function ProofView({ onNavigateAsk }: ProofViewProps) {
                       : "border-status-amended-border bg-status-amended-bg text-status-amended",
                   )}
                 >
-                  {metrics.mode === "live" ? "Live Gemini RAG" : "Offline keyword baseline"}
+                  {metrics.mode === "live"
+                    ? pc.modeLive
+                    : metrics.mode === "mixed"
+                      ? pc.modeMixed
+                      : pc.modeOffline}
                 </span>
               )}
             </div>
@@ -305,11 +479,12 @@ export function ProofView({ onNavigateAsk }: ProofViewProps) {
             {/* 4-step Method diagram */}
             <section className="rounded-[var(--radius-card)] border border-border bg-card p-4 sm:p-5">
               <h2 className="mb-3.5 text-[15px] font-semibold text-foreground">
-                Verification Method
+                {pc.methodTitle}
               </h2>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {METHOD_STEPS.map((step, idx) => {
                   const Icon = step.icon;
+                  const localizedStep = pc.steps[idx];
                   return (
                     <div
                       key={step.title}
@@ -320,12 +495,12 @@ export function ProofView({ onNavigateAsk }: ProofViewProps) {
                           <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                         </span>
                         <span className="text-[12px] font-semibold tabular-nums text-muted-foreground">
-                          Step {idx + 1}
+                          {pc.stepPrefix} {idx + 1}
                         </span>
                       </div>
-                      <h3 className="text-[13px] font-semibold text-foreground">{step.title}</h3>
+                      <h3 className="text-[13px] font-semibold text-foreground">{localizedStep.title}</h3>
                       <p className="text-[12px] leading-relaxed text-muted-foreground">
-                        {step.detail}
+                        {localizedStep.detail}
                       </p>
                     </div>
                   );
