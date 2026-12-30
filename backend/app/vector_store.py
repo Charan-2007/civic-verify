@@ -116,6 +116,29 @@ class VectorStore:
         )
         return True
 
+    def indexed_count(self) -> int:
+        col = self._ensure_collection()
+        if col is None:
+            return 0
+        try:
+            return int(col.count())
+        except Exception:
+            return 0
+
+    def delete_document_clauses(self, document_id: int, chroma_ids: list[str] | None = None) -> None:
+        col = self._ensure_collection()
+        if col is None:
+            return
+        try:
+            ids_to_delete: list[str] = list(chroma_ids or [])
+            if not ids_to_delete:
+                existing = col.get(where={"document_id": int(document_id)})
+                ids_to_delete = list(existing.get("ids") or [])
+            if ids_to_delete:
+                col.delete(ids=ids_to_delete)
+        except Exception as exc:
+            logger.warning("Failed to delete Chroma vectors for doc %s: %s", document_id, exc)
+
     def update_document_status(self, document_id: int, new_status: str) -> None:
         col = self._ensure_collection()
         if col is None:

@@ -17,6 +17,7 @@ import {
   LogOut,
   RefreshCw,
   Search,
+  Trash2,
   Upload,
   X,
 } from "lucide-react";
@@ -34,11 +35,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  deleteAdminDocument,
   fetchAdminDocuments,
   loginAdmin,
   uploadAdminDocument,
 } from "@/lib/api";
-import { cn } from "@/lib/utils";
+import { cn, formatDisplayDate } from "@/lib/utils";
 import type { AdminDocument, AmendmentRelation } from "@/types/api";
 
 interface AdminViewProps {
@@ -86,6 +88,29 @@ export function AdminView({ onNavigateAsk }: AdminViewProps) {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploadSuccess, setUploadSuccess] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+
+  const handleDeleteDocument = async (docId: number) => {
+    if (!token) return;
+    setDeletingId(docId);
+    setDocsError(null);
+    try {
+      const res = await deleteAdminDocument(token, docId);
+      setConfirmDeleteId(null);
+      setUploadSuccess(
+        res.restored_doc_id
+          ? `${res.message} Restored prior circular #${res.restored_doc_id} to active.`
+          : res.message,
+      );
+      await loadDocuments(token);
+    } catch (err) {
+      setDocsError(err instanceof Error ? err.message : "Could not delete circular.");
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   const targetDocument = useMemo(
     () => documents.find((d) => String(d.id) === targetDocId) ?? null,
@@ -614,7 +639,7 @@ export function AdminView({ onNavigateAsk }: AdminViewProps) {
               <SelectContent>
                 {documents.map((doc) => (
                   <SelectItem key={doc.id} value={String(doc.id)}>
-                    {doc.title} ({doc.effective_date})
+                    {doc.title} ({formatDisplayDate(doc.effective_date)})
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -879,12 +904,43 @@ export function AdminView({ onNavigateAsk }: AdminViewProps) {
                     {doc.status}
                   </span>
                 </div>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-muted-foreground">
-                  <span className="tabular-nums">{doc.effective_date}</span>
-                  <span className="capitalize">
-                    {doc.amendment_relation === "none" ? "Original" : doc.amendment_relation}
-                  </span>
-                  <span className="tabular-nums">{doc.clause_count} clauses</span>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-muted-foreground">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className="tabular-nums">{formatDisplayDate(doc.effective_date)}</span>
+                    <span className="capitalize">
+                      {doc.amendment_relation === "none" ? "Original" : doc.amendment_relation}
+                    </span>
+                    <span className="tabular-nums">{doc.clause_count} clauses</span>
+                  </div>
+                  {confirmDeleteId === doc.id ? (
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={deletingId === doc.id}
+                        onClick={() => void handleDeleteDocument(doc.id)}
+                        className="rounded border border-status-superseded-border bg-status-superseded-bg px-2 py-0.5 text-[11px] font-medium text-status-superseded disabled:opacity-50"
+                      >
+                        {deletingId === doc.id ? "Deleting..." : "Confirm"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={deletingId === doc.id}
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="rounded border border-border bg-background px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteId(doc.id)}
+                      aria-label={`Delete ${doc.title}`}
+                      className="inline-flex h-7 w-7 items-center justify-center rounded border border-border text-muted-foreground transition-colors hover:border-status-superseded-border hover:bg-status-superseded-bg hover:text-status-superseded"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  )}
                 </div>
               </div>
             ))
@@ -900,14 +956,15 @@ export function AdminView({ onNavigateAsk }: AdminViewProps) {
                 <th className="px-4 py-2.5">Effective</th>
                 <th className="px-4 py-2.5">Status</th>
                 <th className="px-4 py-2.5">Relation</th>
-                <th className="px-4 py-2.5 text-right sm:px-5">Clauses</th>
+                <th className="px-4 py-2.5 text-right">Clauses</th>
+                <th className="px-4 py-2.5 text-right sm:px-5">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {docsLoading && documents.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={5}
+                    colSpan={6}
                     className="px-4 py-8 text-center text-muted-foreground sm:px-5"
                   >
                     Loading circulars...
@@ -916,7 +973,7 @@ export function AdminView({ onNavigateAsk }: AdminViewProps) {
               ) : filteredDocuments.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={5}
+                    colSpan={6}
                     className="px-4 py-8 text-center text-muted-foreground sm:px-5"
                   >
                     No circulars match your current filter.
@@ -937,7 +994,7 @@ export function AdminView({ onNavigateAsk }: AdminViewProps) {
                       )}
                     </td>
                     <td className="px-4 py-3 tabular-nums text-muted-foreground">
-                      {doc.effective_date}
+                      {formatDisplayDate(doc.effective_date)}
                     </td>
                     <td className="px-4 py-3">
                       <span
@@ -960,8 +1017,40 @@ export function AdminView({ onNavigateAsk }: AdminViewProps) {
                         </span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-right font-medium tabular-nums text-foreground sm:px-5">
+                    <td className="px-4 py-3 text-right font-medium tabular-nums text-foreground">
                       {doc.clause_count}
+                    </td>
+                    <td className="px-4 py-3 text-right sm:px-5">
+                      {confirmDeleteId === doc.id ? (
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            disabled={deletingId === doc.id}
+                            onClick={() => void handleDeleteDocument(doc.id)}
+                            className="rounded border border-status-superseded-border bg-status-superseded-bg px-2 py-1 text-[11px] font-medium text-status-superseded transition-colors hover:bg-status-superseded/20 disabled:opacity-50"
+                          >
+                            {deletingId === doc.id ? "Deleting..." : "Confirm"}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={deletingId === doc.id}
+                            onClick={() => setConfirmDeleteId(null)}
+                            className="rounded border border-border bg-background px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(doc.id)}
+                          aria-label={`Delete ${doc.title}`}
+                          title="Delete circular"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded border border-transparent text-muted-foreground transition-colors hover:border-status-superseded-border hover:bg-status-superseded-bg hover:text-status-superseded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))
@@ -987,7 +1076,7 @@ export function AdminView({ onNavigateAsk }: AdminViewProps) {
                 <span className="font-medium text-foreground">
                   {edge.fromTitle}{" "}
                   <span className="text-[12px] tabular-nums text-muted-foreground">
-                    ({edge.fromDate})
+                    ({formatDisplayDate(edge.fromDate)})
                   </span>
                 </span>
                 <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-status-amended-border bg-status-amended-bg px-2 py-0.5 text-[11px] font-semibold capitalize text-status-amended">

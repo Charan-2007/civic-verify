@@ -16,7 +16,7 @@ import { DocStatusBadge, StatusBadge } from "@/components/ui/status-badge";
 import { useToast } from "@/components/ui/toast";
 import { ToolCallCard, ToolCallGroup } from "@/components/ui/tool-call-card-clean";
 import { UI_STRINGS } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
+import { cn, formatDisplayDate } from "@/lib/utils";
 import type { Citation, LangCode, QueryResponse } from "@/types/api";
 
 interface AnswerCardProps {
@@ -320,22 +320,24 @@ export function AnswerCard({
                 )}
               >
                 <div className="flex w-full items-start justify-between gap-2">
-                  <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-semibold text-foreground">
-                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-border bg-card text-[11px] font-semibold tabular-nums">
+                  <span className="flex min-w-0 flex-1 items-start gap-1.5 text-[13px] font-semibold leading-snug text-foreground">
+                    <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-border bg-card text-[11px] font-semibold tabular-nums">
                       {idx + 1}
                     </span>
-                    <FileText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                    <span className="truncate">{cit.document_title}</span>
+                    <FileText className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <span className="line-clamp-2 break-words">{cit.document_title}</span>
                   </span>
-                  <DocStatusBadge
-                    status={cit.doc_status}
-                    label={cit.doc_status === "active" ? t.activeLabel : t.supersededLabel}
-                  />
+                  <span className="shrink-0">
+                    <DocStatusBadge
+                      status={cit.doc_status}
+                      label={cit.doc_status === "active" ? t.activeLabel : t.supersededLabel}
+                    />
+                  </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-muted-foreground">
                   <span className="font-medium text-foreground/90">{cit.clause_ref}</span>
                   <span className="tabular-nums">p.{cit.page}</span>
-                  <span className="tabular-nums">{cit.effective_date}</span>
+                  <span className="tabular-nums">{formatDisplayDate(cit.effective_date)}</span>
                 </div>
               </button>
             ))}

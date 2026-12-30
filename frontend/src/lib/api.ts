@@ -172,6 +172,38 @@ export async function uploadAdminDocument(
   return (await res.json()) as AdminDocument;
 }
 
+export async function deleteAdminDocument(
+  token: string,
+  documentId: number,
+): Promise<{ deleted_id: number; title: string; restored_doc_id: number | null; message: string }> {
+  if (USE_MOCK) {
+    await delay(300);
+    return {
+      deleted_id: documentId,
+      title: `Circular #${documentId}`,
+      restored_doc_id: null,
+      message: "Deleted mock circular.",
+    };
+  }
+
+  const res = await fetch(`${API_BASE}/api/documents/${documentId}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+
+  if (!res.ok) {
+    const detail = await parseErrorDetail(res, "Failed to delete circular.");
+    throw new ApiError(detail, res.status);
+  }
+
+  return (await res.json()) as {
+    deleted_id: number;
+    title: string;
+    restored_doc_id: number | null;
+    message: string;
+  };
+}
+
 export async function fetchEvalMetrics(): Promise<EvalMetrics> {
   if (USE_MOCK) {
     await delay(250);

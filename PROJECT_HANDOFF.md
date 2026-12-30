@@ -165,6 +165,13 @@ cd "d:\Civic Verify\frontend"; npm run test:e2e                         # Playwr
 ---
 
 ## 7. Changelog (Reverse Chronological)
+- **2026-12-31 (Admin Delete, ChromaDB Auto-Rebuild, Hold-to-Clear, Dates, Logo & ErrorBoundary on `main`):**
+  - Added admin-authenticated `DELETE /api/documents/{id}` (and `/api/admin/documents/{id}` alias) in `backend/app/main.py` + `delete_document_clauses` / `indexed_count` in `backend/app/vector_store.py`. Deleting an amendment restores the target circular to `active` if no other active replacing/repealing amendment references it.
+  - Added automatic ChromaDB startup rebuild in `lifespan` when `indexed_count() < len(db_clauses)` (protects against Render Free ephemeral disk wipes).
+  - Added `ACTIONS` column with compact Delete (trash icon) + inline `Confirm / Cancel` state in `AdminView.tsx` (desktop table + mobile cards; no `window.confirm`) and wired `deleteAdminDocument()` in `frontend/src/lib/api.ts`.
+  - Added `formatDisplayDate` (`D MMM YYYY`, timezone-safe) in `frontend/src/lib/utils.ts` and applied it across `AnswerCard.tsx`, `CitizenView.tsx`, and `AdminView.tsx` (Target Circular dropdown, table, mobile cards, Amendment Chain).
+  - Replaced `Clear History` with `HoldClearButton.tsx` (~1.5s pointer press-and-hold with smooth left-to-right red fill, cancel/reset on early release).
+  - Upgraded the CivicVerify SVG mark (`frontend/public/icon.svg` and `Header.tsx`), fixed Source Clauses title clipping in `AnswerCard.tsx` (`line-clamp-2` instead of `truncate`), and added a top-level `ErrorBoundary.tsx` wrapping `<App />` in `main.tsx`.
 - **2026-12-30 (Fix Stale `index.html` Caching on Vercel & Service Worker on `main`):**
   - Updated `frontend/vercel.json` to add `Cache-Control: no-cache, no-store, must-revalidate` headers for `/`, `/index.html`, and `/sw.js`, and excluded `/assets/`, `/fonts/`, `/sw.js`, `/manifest.webmanifest`, and `/icon.svg` from the SPA fallback rewrite so missing hashed assets return `404` instead of `text/html`.
   - Upgraded `frontend/public/sw.js` to `civicverify-shell-v2` (clearing stale `v1` caches on activate), switched HTML navigations to **network-first**, and stopped intercepting `/assets/` and `/fonts/` so returning visitors never hit a blank white screen after a deploy.

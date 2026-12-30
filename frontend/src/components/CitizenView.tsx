@@ -16,11 +16,11 @@ import {
   MicOff,
   ReceiptText,
   RefreshCw,
-  Trash2,
   WifiOff,
   X,
 } from "lucide-react";
 import { AnswerCard } from "@/components/AnswerCard";
+import { HoldClearButton } from "@/components/HoldClearButton";
 import { DocStatusBadge, StatusBadge } from "@/components/ui/status-badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ThinkingLoader } from "@/components/ui/thinking-loader-clean";
@@ -33,7 +33,7 @@ import {
 } from "@/lib/guideData";
 import { UI_STRINGS } from "@/lib/i18n";
 import { SAMPLE_QUESTIONS } from "@/lib/mockData";
-import { cn } from "@/lib/utils";
+import { cn, formatDisplayDate } from "@/lib/utils";
 import type { Citation, LangCode, QueryResponse, QueryStatus } from "@/types/api";
 
 interface CitizenViewProps {
@@ -940,7 +940,7 @@ export function CitizenView({
                           label={viewingCircular.status === "active" ? t.activeLabel : t.supersededLabel}
                         />
                         <span className="tabular-nums">
-                          {GUIDE_STRINGS[lang].effectivePrefix} {viewingCircular.effectiveDate}
+                          {GUIDE_STRINGS[lang].effectivePrefix} {formatDisplayDate(viewingCircular.effectiveDate)}
                         </span>
                         <span className="rounded border border-border bg-muted/50 px-1.5 py-0.5 text-[11px]">
                           Demo data
@@ -1004,18 +1004,10 @@ export function CitizenView({
               <span className="tabular-nums text-muted-foreground">({recent.length})</span>
             </h2>
 
-            <button
-              type="button"
-              onClick={handleClearHistory}
-              className={cn(
-                "inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-rose-500/25 px-2.5 py-1 text-[12px] font-medium text-rose-500 dark:text-rose-400",
-                "transition-[background-color,border-color,color,transform] duration-200 hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-300 active:scale-[0.98]",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/50",
-              )}
-            >
-              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{t.clearHistory}</span>
-            </button>
+            <HoldClearButton
+              label={t.clearHistory}
+              onConfirm={handleClearHistory}
+            />
           </div>
 
           <div className="flex flex-col divide-y divide-border/70">

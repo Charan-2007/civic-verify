@@ -64,21 +64,23 @@ export function Header({
           >
             <span className="flex h-7 w-7 items-center justify-center rounded-[var(--radius-control)] border border-brand-border bg-brand-muted text-brand">
               <svg
-                viewBox="0 0 20 20"
+                viewBox="0 0 24 24"
                 fill="none"
                 className="h-4 w-4"
                 aria-hidden="true"
               >
                 <path
-                  d="M10 2.25 4 4.75v4.65c0 3.7 2.55 7.12 6 8.35 3.45-1.23 6-4.65 6-8.35V4.75L10 2.25Z"
+                  d="M12 2.5 4.5 5.6v5.9c0 4.6 3.2 8.9 7.5 10.5 4.3-1.6 7.5-5.9 7.5-10.5V5.6L12 2.5Z"
+                  fill="currentColor"
+                  fillOpacity="0.14"
                   stroke="currentColor"
-                  strokeWidth="1.65"
+                  strokeWidth="1.75"
                   strokeLinejoin="round"
                 />
                 <path
-                  d="m7.25 10.1 1.9 1.9 3.6-4"
+                  d="m8.7 12.1 2.2 2.2 4.6-4.8"
                   stroke="currentColor"
-                  strokeWidth="1.75"
+                  strokeWidth="2"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />

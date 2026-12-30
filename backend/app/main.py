@@ -82,6 +82,43 @@ def _is_demo_document(doc: Document) -> bool:
 async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
     settings.validate_production_security()
     Base.metadata.create_all(bind=engine)
+    # Auto-rebuild ChromaDB index on startup if ephemeral storage was wiped (e.g., Render Free restart)
+    if settings.gemini_configured:
+        from app.database import SessionLocal
+
+        db = SessionLocal()
+        try:
+            clauses = db.query(Clause).all()
+            if clauses and vector_store.indexed_count() < len(clauses):
+                logger.info(
+                    "ChromaDB has %d indexed vs %d DB clauses — rebuilding index...",
+                    vector_store.indexed_count(),
+                    len(clauses),
+                )
+                doc_map = {d.id: d for d in db.query(Document).all()}
+                texts = [c.text for c in clauses]
+                embeddings = embed_batch(texts, task_type="RETRIEVAL_DOCUMENT")
+                payload_items = [
+                    {
+                        "chroma_id": c.chroma_id,
+                        "clause_id": c.id,
+                        "document_id": c.document_id,
+                        "document_title": doc_map[c.document_id].title if c.document_id in doc_map else "",
+                        "clause_ref": c.clause_ref,
+                        "page": c.page,
+                        "effective_date": doc_map[c.document_id].effective_date if c.document_id in doc_map else "",
+                        "doc_status": doc_map[c.document_id].status if c.document_id in doc_map else "active",
+                        "text": c.text,
+                    }
+                    for c in clauses
+                ]
+                vector_store.upsert_clauses(payload_items, embeddings)
+                logger.info("ChromaDB auto-rebuild complete (%d clauses indexed).", len(clauses))
+        except Exception as exc:
+            logger.warning("ChromaDB startup auto-rebuild skipped: %s", exc)
+        finally:
+            db.close()
+
     await query_cache.connect()
     try:
         yield
@@ -464,6 +501,77 @@ async def upload_document(
         is_demo=_is_demo_document(doc),
         message=indexed_msg,
     )
+
+
+@app.delete("/api/documents/{doc_id}")
+@app.delete("/api/admin/documents/{doc_id}")
+async def delete_document(
+    doc_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin),
+) -> dict:
+    doc = db.query(Document).filter(Document.id == doc_id).first()
+    if doc is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Document {doc_id} not found.",
+        )
+
+    title = doc.title
+    target_doc_id = doc.supersedes_id
+    clauses = db.query(Clause).filter(Clause.document_id == doc.id).all()
+    chroma_ids = [c.chroma_id for c in clauses]
+
+    # Remove amendment links and clauses, then delete document
+    db.query(Amendment).filter(
+        (Amendment.amending_doc_id == doc.id) | (Amendment.target_doc_id == doc.id)
+    ).delete(synchronize_session=False)
+    db.query(Clause).filter(Clause.document_id == doc.id).delete(synchronize_session=False)
+    db.delete(doc)
+    db.flush()
+
+    restored_doc_id: int | None = None
+    if target_doc_id is not None:
+        target_doc = db.query(Document).filter(Document.id == target_doc_id).first()
+        if target_doc is not None and target_doc.status == "superseded":
+            other_active_superseder = (
+                db.query(Amendment)
+                .join(Document, Document.id == Amendment.amending_doc_id)
+                .filter(
+                    Amendment.target_doc_id == target_doc_id,
+                    Amendment.relation_type.in_(["replaces", "repeals"]),
+                    Document.status == "active",
+                )
+                .first()
+            )
+            if other_active_superseder is None:
+                target_doc.status = "active"
+                restored_doc_id = target_doc.id
+                vector_store.update_document_status(target_doc.id, "active")
+
+    db.add(
+        AuditLog(
+            ip_address=_client_ip(request),
+            query_text=f"Deleted circular: {title} (id={doc_id})",
+            lang="EN",
+            status="deleted",
+            cached=False,
+            user_id=admin.id,
+            action="admin_delete",
+        )
+    )
+    db.commit()
+
+    vector_store.delete_document_clauses(doc_id, chroma_ids)
+    await query_cache.clear_all()
+
+    return {
+        "deleted_id": doc_id,
+        "title": title,
+        "restored_doc_id": restored_doc_id,
+        "message": f"Deleted '{title}' and removed {len(chroma_ids)} indexed clauses.",
+    }
 
 
 _EVAL_RESULTS_PATH = Path(__file__).resolve().parent.parent / "eval_results.json"
