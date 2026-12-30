@@ -165,6 +165,11 @@ cd "d:\Civic Verify\frontend"; npm run test:e2e                         # Playwr
 ---
 
 ## 7. Changelog (Reverse Chronological)
+- **2026-12-31 (`v1.2.5` — Localized Top-Row TTS Button & Solid Red Hold Fill on `main`):**
+  - Localized TTS labels (`Listen` / `Loading…` / `Stop`) across `EN`, `TE`, `HI`, `TA`, and `KN` in `AnswerCard.tsx` and surfaced the Speaker button right inside the top status badge row.
+  - Upgraded `HoldClearButton.tsx` to a clearly visible solid red left-to-right progress fill (`bg-red-600/85` with crisp white text past 35%), keeping dimensions constant.
+  - Audited `A-01`–`A-08` in `backend/eval_results.json`: all 8 were `quote_verified: true` / `offline_mode: false` (live Gemini) and failed only because Gemini returned `amended` instead of `verified`.
+  - Bumped `frontend/package.json` to **`"version": "1.2.5"`**.
 - **2026-12-31 (`v1.2.4` — Pin `edge-tts>=7.3.1` & TTS Error Logging on `main`):**
   - Pinned `edge-tts>=7.3.1` in `backend/requirements.txt` to avoid Microsoft's HTTP 403 handshake rejection on older versions.
   - Upgraded `POST /api/tts` error logging in `backend/app/main.py` to log `lang`, `voice`, exception type, and message cleanly for Render log debugging.

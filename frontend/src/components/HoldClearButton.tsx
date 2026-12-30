@@ -77,15 +77,16 @@ export function HoldClearButton({
       aria-label={label}
       title={`${label} (hold 1.5s)`}
       className={cn(
-        "relative inline-flex min-h-[34px] select-none items-center justify-center gap-1.5 overflow-hidden whitespace-nowrap rounded-md border border-status-superseded-border px-2.5 py-1 text-[12px] font-medium text-status-superseded",
+        "relative inline-flex min-h-[34px] select-none items-center justify-center gap-1.5 overflow-hidden whitespace-nowrap rounded-md border border-status-superseded-border px-2.5 py-1 text-[12px] font-medium",
         "touch-none transition-colors duration-150 hover:bg-status-superseded-bg/60",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        progress > 0.35 ? "text-white border-red-500" : "text-status-superseded",
         className,
       )}
     >
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 left-0 bg-status-superseded/25 transition-[width] duration-75 ease-linear"
+        className="pointer-events-none absolute inset-y-0 left-0 bg-red-600/85 transition-[width] duration-75 ease-linear"
         style={{ width: `${Math.round(progress * 100)}%` }}
       />
       <Trash2 className="relative z-10 h-3.5 w-3.5 shrink-0" aria-hidden="true" />

@@ -113,6 +113,14 @@ function renderAnswerWithCitations(
   });
 }
 
+const TTS_LABELS: Record<LangCode, { listen: string; loading: string; stop: string }> = {
+  EN: { listen: "Listen", loading: "Loading…", stop: "Stop" },
+  TE: { listen: "వినండి", loading: "లోడ్ అవుతోంది…", stop: "ఆపండి" },
+  HI: { listen: "सुनें", loading: "लोड हो रहा है…", stop: "रोकें" },
+  TA: { listen: "கேளுங்கள்", loading: "ஏற்றுகிறது…", stop: "நிறுத்து" },
+  KN: { listen: "ಆಲಿಸಿ", loading: "ಲೋಡ್ ಆಗುತ್ತಿದೆ…", stop: "ನಿಲ್ಲಿಸಿ" },
+};
+
 export function AnswerCard({
   response,
   lang,
@@ -262,6 +270,33 @@ export function AnswerCard({
             status={response.status}
             label={t.statusLabels[response.status]}
           />
+          <button
+            type="button"
+            onClick={() => void handleToggleTts()}
+            aria-label={ttsState === "playing" ? TTS_LABELS[lang].stop : TTS_LABELS[lang].listen}
+            className={cn(
+              "inline-flex min-h-[28px] items-center gap-1 rounded-[var(--radius-control)] border px-2 py-0.5 text-[12px] font-medium",
+              "transition-colors active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring print:hidden",
+              ttsState === "playing"
+                ? "border-brand-border bg-brand-muted text-brand"
+                : "border-border bg-background/80 text-foreground hover:bg-muted",
+            )}
+          >
+            {ttsState === "loading" ? (
+              <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" aria-hidden="true" />
+            ) : ttsState === "playing" ? (
+              <Square className="h-3 w-3 text-brand" aria-hidden="true" />
+            ) : (
+              <Volume2 className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
+            )}
+            <span>
+              {ttsState === "playing"
+                ? TTS_LABELS[lang].stop
+                : ttsState === "loading"
+                  ? TTS_LABELS[lang].loading
+                  : TTS_LABELS[lang].listen}
+            </span>
+          </button>
           <span className="inline-flex items-center rounded-[var(--radius-control)] border border-border bg-muted/60 px-2 py-0.5 text-[12px] font-medium text-muted-foreground">
             {t.nativeName}
           </span>
@@ -532,7 +567,13 @@ export function AnswerCard({
           ) : (
             <Volume2 className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
           )}
-          <span>{ttsState === "playing" ? "Stop" : ttsState === "loading" ? "Loading…" : "Listen"}</span>
+          <span>
+            {ttsState === "playing"
+              ? TTS_LABELS[lang].stop
+              : ttsState === "loading"
+                ? TTS_LABELS[lang].loading
+                : TTS_LABELS[lang].listen}
+          </span>
         </button>
 
         <button
