@@ -163,6 +163,9 @@ cd "d:\Civic Verify\frontend"; npm run test:e2e                         # Playwr
 ---
 
 ## 7. Changelog (Reverse Chronological)
+- **2026-12-30 (`eval.py` Honesty Fix & Admin Upload E2E Test on `main`):**
+  - Updated `backend/eval.py` to record `offline_mode` per question, report honest top-level `mode` (`live` / `mixed` / `offline`) + `offline_fallback_count`, and added `--clean-corpus` (isolated 3-circular temp DB + ChromaDB with precomputed vector reuse).
+  - Verified full live Admin PDF upload E2E (`mc_test_2026_99.pdf` with `relation_type=amends` targeting Doc 3): `HTTP 201`, ChromaDB jumped `11 → 14 indexed`, `doc_count: 4 → 5`, target Doc 3 stayed `active`, live Gemini `Ask` query returned `status=amended` with verbatim `Section 5.1` quote (`mode=live`, `supported=true`), and cleanup restored `chroma: ok (11 indexed)` / `doc_count: 4`.
 - **2026-12-30 (Audit Fixes F1–F7, Mobile & A11y Pass on `main`):**
   - **F1 (Server-driven quota):** Added `QuotaResponse` (`backend/app/schemas.py`), `_next_reset_iso()`, `GET /api/quota`, and `reset_at`/`limit` on `HTTP 429` (`backend/app/main.py`). Wired `fetchQuota()` in `frontend/src/lib/api.ts` and `CitizenView.tsx` so quota persists across tab navigation (`40/50 → 39/50` verified live) and `429` shows reset time, cached-repeat note, and retry button. Isolated `test_cache_isolation_invalidation_and_quota_429` from local `.env` by patching `DAILY_QUERY_LIMIT=10`.
   - **F2 & F5 (Circular details + Demo data):** Separated **View circular** (Radix `Dialog` modal) from **Compare with active rule** / **Ask about this** query buttons on `Ask` → **Loaded Circulars & Policy Updates**, and added persistent `Demo data` badges on `Ask` and `AnswerCard.tsx`.
