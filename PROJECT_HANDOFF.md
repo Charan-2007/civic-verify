@@ -9,7 +9,7 @@
 
 - **Target Users & Core Flows:**
   - **Citizens (`/` — Ask, no login):** Ask questions, switch language (`EN`/`TE`/`HI`/`TA`/`KN`), click typed sample cards (`Verified`, `Amended`, `No Evidence`), inspect inline `[1]` citation pills in the Evidence Drawer/Sheet, copy answers/quotes, restore **Recent Queries** from `localStorage`, follow up, and see graceful HTTP `429` daily-limit banners.
-  - **Evaluators (`/proof` — Proof):** Audit benchmark metrics (`Top-3 Retrieval`, `Claim Faithfulness`, `Exact Quote Match`), methodology pillars, and seeded sample evaluation cases.
+  - **Evaluators (`/proof` — Proof):** Audit real 50-question `backend/eval.py` benchmark metrics (`Top-3 Retrieval`, `Claim Faithfulness`, `Exact Quote Match`, `Correct Refusals`), 4-step Verification Method, filterable/expandable expected-vs-actual rows, and Known Limitations (shows `"Not yet measured"` until a real run is saved).
   - **Municipal Admins (`/admin` — Admin, JWT):** Sign in (with one-click demo fill), review circular registry stats/filters, upload PDF circulars, and declare amendment relations (`none`, `amends`, `replaces`, `repeals`) targeting prior circulars.
 
 ---
@@ -17,12 +17,14 @@
 ## 2. Tech Stack & Languages
 - **Frontend (`frontend/`):**
   - React `^19.3.1`, TypeScript `~7.1.2`, Vite `^8.4.5`
-  - Tailwind CSS v4 (`@tailwindcss/vite`), `class-variance-authority`, `clsx`, `tailwind-merge`
+  - Tailwind CSS v4 (`@tailwindcss/vite`), `clsx`, `tailwind-merge`
   - `framer-motion` (compositor-only animations, springs `< 250ms`, `prefers-reduced-motion`)
   - `lucide-react` icons
-  - Radix UI primitives: `@radix-ui/react-dialog`, `@radix-ui/react-select`, `@radix-ui/react-popover`, `@radix-ui/react-slot`
+  - Radix UI primitives: `@radix-ui/react-dialog`, `@radix-ui/react-select`, `@radix-ui/react-popover`
   - `react-day-picker` + `date-fns` (custom themed Calendar inside Radix Popover)
   - `@affectui` free MIT components: `thinking-loader-clean`, `tool-call-card-clean`
+  - Testing: `vitest` + `@testing-library/react` + `jsdom` (14 unit/static tests), `@playwright/test` + `@axe-core/playwright` (E2E + WCAG)
+  - PWA: `manifest.webmanifest`, `icon.svg`, app-shell-only `sw.js` (skips `/api/*`)
 - **Backend (`backend/`):**
   - Python `3.13.17`, FastAPI `>=0.115.0`, Uvicorn `>=0.32.0`, Pydantic `>=2.10.0`, `pydantic-settings`
   - SQLAlchemy `>=2.0.36` (PostgreSQL via `psycopg2-binary` when `DATABASE_URL` is set; auto-falls back to local SQLite `civicverify.db` when unset)
@@ -43,6 +45,8 @@ d:\Civic Verify\
 ├── AGENTS.md                        # Standing agent rule enforcing PROJECT_HANDOFF.md sync
 ├── PROJECT_HANDOFF.md               # This file (single-read project context & changelog)
 ├── PRODUCT.md                       # Product truth & explicit-brief assumptions (impeccable)
+├── README.md                        # Project overview, local setup, testing, Vercel/Render deploy guide
+├── DEMO_SCRIPT.md                   # 3-minute Abhinava 2K26 demo walkthrough & checklist
 ├── .env.example                     # Root env reference (names only)
 ├── .gitignore                       # Ignores node_modules, .venv, .env, *.db, .code-review-graph/
 ├── .agent/
@@ -50,34 +54,42 @@ d:\Civic Verify\
 │   └── skills/impeccable/           # Project-scoped design audit & craft skill
 ├── .agents/skills/                  # Project-scoped emilkowalski/skills (8 UI/motion skills)
 ├── frontend/
-│   ├── index.html                   # Dark-default no-flash script + Indic Google Fonts links
+│   ├── index.html                   # Dark-default no-flash script, Indic fonts, PWA manifest link
 │   ├── components.json              # shadcn/ui config + @affectui registry
 │   ├── vite.config.ts               # @/* alias + /api proxy to 127.0.0.1:8000
-│   ├── public/fonts/                # Copied local Roboto TTFs (Regular, Italic, Medium, Bold)
+│   ├── vitest.config.ts             # Vitest + jsdom unit test config
+│   ├── playwright.config.ts         # Playwright E2E + axe config
+│   ├── e2e/                         # phase1.spec.ts, phase2.spec.ts
+│   ├── public/
+│   │   ├── fonts/                   # Copied local Roboto TTFs (Regular, Italic, Medium, Bold)
+│   │   ├── icon.svg                 # Original CivicVerify SVG app icon
+│   │   ├── manifest.webmanifest     # Installable PWA manifest
+│   │   └── sw.js                    # App-shell-only service worker (skips /api/*)
 │   └── src/
 │       ├── index.css                # @font-face, Light/Dark semantic tokens, motion keyframes, scrollbars
-│       ├── App.tsx                  # Root shell, URL routing (/ /proof /admin), theme & EvidencePanel
+│       ├── App.tsx                  # Root shell, lazy-loaded Proof/Admin, URL routing, EvidencePanel
 │       ├── types/api.ts             # Locked TypeScript API contract types
-│       ├── lib/api.ts               # Fetch client, RateLimitError (429), VITE_USE_MOCK toggle
+│       ├── lib/api.ts               # Fetch client (relative /api/*), RateLimitError (429), VITE_USE_MOCK
+│       ├── lib/i18n.ts              # 5-language UI translation dictionary (EN/TE/HI/TA/KN)
 │       ├── lib/mockData.ts          # 5-language sample questions & mock responses
 │       ├── lib/utils.ts             # cn() class-merging helper
+│       ├── test/setup.ts            # Testing Library setup
 │       └── components/
-│           ├── Header.tsx           # Sticky h-14 3-tab nav (Ask, Proof, Admin) + theme toggle
-│           ├── CitizenView.tsx      # Ask workspace: inline lang switcher, composer, quota, samples, recent
-│           ├── AnswerCard.tsx       # Status/lang pills, Copy Answer, inline [n] citations, trace
-│           ├── EvidencePanel.tsx    # Desktop right drawer / mobile bottom sheet for verbatim quotes
-│           ├── ProofView.tsx        # 3 KPI cards + bars, methodology pillars, seeded sample table
-│           ├── AdminView.tsx        # JWT login (demo fill, eye toggle) + stats, upload, filterable table
-│           └── ui/
-│               ├── select.tsx       # Radix Select wrapper (themed Light/Dark)
-│               ├── popover.tsx      # Radix Popover wrapper (themed Light/Dark)
-│               ├── calendar.tsx     # react-day-picker v9 wrapper (themed Light/Dark)
-│               ├── thinking-loader-clean.tsx  # @affectui loading phase pill
-│               └── tool-call-card-clean.tsx   # @affectui collapsible verification trace
+│           ├── Header.tsx           # Sticky h-14 3-tab nav + mobile bottom tab bar + theme toggle
+│           ├── CitizenView.tsx      # Ask workspace: native-script lang switcher, composer, quota, recent
+│           ├── AnswerCard.tsx       # Status/offline pills, Rule Change Timeline, inline [n] citations, trace
+│           ├── EvidencePanel.tsx    # Desktop right drawer / mobile drag-to-close sheet
+│           ├── ProofView.tsx        # Real eval.py 4 KPI cards, 4-step method, filterable audit table
+│           ├── AdminView.tsx        # JWT login + stats, 4-step upload, confirm dialog, amendment chain
+│           └── ui/                  # button, card, input, skeleton, status-badge, toast, select, popover, calendar, @affectui
 └── backend/
-    ├── requirements.txt             # Python dependencies
+    ├── requirements.txt             # Runtime Python deps (note: pytest/httpx not yet listed)
     ├── .env.example                 # Backend env template (never commit real .env)
-    ├── seed.py                      # Idempotent seed: admin, 3 circulars (2026 amends 2025), 50q eval
+    ├── seed.py                      # Idempotent seed: admin, 3 demo circulars (2026 amends 2025)
+    ├── eval.py                      # Real 50-question evaluation runner
+    ├── eval_questions.json          # 50-question benchmark suite (5 categories x 10)
+    ├── eval_results.json            # Generated output from latest eval.py run
+    ├── tests/                       # conftest.py, test_api_contracts, test_eval_phase4, test_trust_phase3 (21 tests)
     └── app/
         ├── config.py                # Pydantic Settings (SQLite fallback, Gemini models, JWT, quota)
         ├── database.py              # SQLAlchemy engine & SessionLocal (PRAGMA foreign_keys=ON)
@@ -111,15 +123,15 @@ d:\Civic Verify\
 - **6 Database Tables:** `documents`, `clauses`, `amendments`, `users`, `audit_logs`, `eval_runs`.
 - **Rate Limiting:** 10 fresh AI queries/day per IP on `POST /api/query` (`HTTP 429` JSON on limit). Cached repeat queries do NOT consume quota. Citizens require no login.
 - **Endpoints:**
-  - `POST /api/query` — `{ "query": string, "lang": "EN"|"TE"|"HI"|"TA"|"KN" }` → `{ "answer", "status": "verified"|"amended"|"insufficient_evidence", "action_step", "follow_ups", "citations": [{ "id", "document_title", "clause_ref", "page", "effective_date", "doc_status": "active"|"superseded", "verbatim_quote" }], "cached", "remaining_quota" }`
+  - `POST /api/query` — `{ "query": string, "lang": "EN"|"TE"|"HI"|"TA"|"KN" }` → `{ "answer", "status": "verified"|"amended"|"insufficient_evidence", "action_step", "follow_ups", "citations": [{ "id", "document_title", "clause_ref", "page", "effective_date", "doc_status": "active"|"superseded", "verbatim_quote" }], "cached", "remaining_quota", "offline_mode"?, "mode"?, "claims"? }`
   - `POST /api/auth/login` — `{ "email", "password" }` → `{ "access_token", "token_type": "bearer" }`
-  - `GET /api/admin/documents` (JWT) — array of `{ "id", "title", "effective_date", "status", "amendment_relation", "supersedes_id", "clause_count" }`
+  - `GET /api/admin/documents` (JWT) — array of `{ "id", "title", "effective_date", "status", "amendment_relation", "supersedes_id", "clause_count", "is_demo"? }`
   - `POST /api/admin/documents` (JWT, `multipart/form-data`: `file`, `title`, `effective_date`, `relation_type`: `none|amends|replaces|repeals`, optional `target_doc_id`)
-  - `GET /api/eval` — `{ "top3_retrieval", "claim_faithfulness", "exact_quote_match", "total_questions", "updated_at" }`
-  - `GET /api/health` — `{ "db", "chroma", "redis", "gemini_configured" }`
+  - `GET /api/eval` — `{ "top3_retrieval", "claim_faithfulness", "exact_quote_match", "total_questions", "updated_at", ... }`
+  - `GET /api/health` — `{ "db", "chroma", "redis", "gemini_configured", "doc_count"?, "active_doc_count"? }`
 - **Environment Variable Names (no secrets):**
-  - Backend: `DATABASE_URL`, `REDIS_URL`, `CHROMA_DIR`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_EMBED_MODEL`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `DAILY_QUERY_LIMIT`, `CORS_ORIGINS`
-  - Frontend: `VITE_USE_MOCK`, `VITE_API_BASE_URL`
+  - Backend: `ENVIRONMENT`, `DATABASE_URL`, `REDIS_URL`, `CHROMA_DIR`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_EMBED_MODEL`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `DAILY_QUERY_LIMIT`, `CORS_ORIGINS`
+  - Frontend: `VITE_USE_MOCK`, `VITE_API_BASE_URL` (wired in `frontend/src/lib/api.ts`; defaults to `""` locally so the Vite `/api` proxy works seamlessly).
 
 ---
 
@@ -132,11 +144,17 @@ Copy-Item "d:\Civic Verify\backend\.env.example" "d:\Civic Verify\backend\.env"
 # Backend (FastAPI on :8000)
 cd "d:\Civic Verify\backend"
 .\.venv\Scripts\python.exe seed.py
+.\.venv\Scripts\python.exe eval.py
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 # Frontend (Vite on :5173)
 cd "d:\Civic Verify\frontend"
 npm run dev -- --host 127.0.0.1 --port 5173
+
+# Tests
+cd "d:\Civic Verify\backend"; .\.venv\Scripts\python.exe -m pytest -v   # requires pytest + httpx
+cd "d:\Civic Verify\frontend"; npm test                                 # vitest (14 tests)
+cd "d:\Civic Verify\frontend"; npm run test:e2e                         # Playwright + axe
 ```
 - **Demo Admin Login:** `admin@civicverify.gov` / `admin123` (or click **Fill Demo Credentials**).
 - **Mock-only Frontend:** Set `VITE_USE_MOCK=true` in `frontend/.env`.
@@ -144,6 +162,9 @@ npm run dev -- --host 127.0.0.1 --port 5173
 ---
 
 ## 7. Changelog (Reverse Chronological)
+- **2026-12-30 (Docs Audit & Sync on `s_updated`):**
+  - Synced stale `PROJECT_HANDOFF.md` sections (1, 2, 3, 5, 6, 8) with `s_updated` (`d49a5cf`): real `eval.py` Proof view, updated folder tree/deps (removed `cva`/`react-slot`, added `vitest`/Playwright/PWA), new API fields (`doc_count`, `active_doc_count`, `offline_mode`, `mode`, `claims`, `is_demo`), and `ENVIRONMENT` env var.
+  - Add `pytest>=8.0.0` and `httpx>=0.27.0` to `backend/requirements.txt` and wire `VITE_API_BASE_URL` in `frontend/src/lib/api.ts` (both resolved prior to merging `s_updated` into `main`).
 - **2026-12-30 (Phase 6 — Docs, Deploy Guide & Demo Script on `premium-ui`):**
   - Added `README.md` (architecture, local setup, testing commands, real offline eval summary, Vercel + Render deployment guide with CORS & ephemeral disk recovery) and `DEMO_SCRIPT.md` (3-minute Abhinava 2K26 demo walkthrough + backup checklist).
   - Verified zero `.env` files or `AIza` keys tracked in git history.
@@ -187,8 +208,12 @@ npm run dev -- --host 127.0.0.1 --port 5173
 ---
 
 ## 8. Current Status & Pending Tasks
-- **Verified Working:** Frontend build, 0 raw `<select>`/`type="date"`, 0 `impeccable detect` anti-patterns, FastAPI backend + SQLite seed (3 circulars with 2026 amending 2025, 1 admin, 50-question eval record), round-trip URL routing, offline RAG fallback, and responsive Dark/Light layouts at `1440×900` and `375×812`.
-- **Pending / Optional Next Steps:**
-  - Add a live `GEMINI_API_KEY` in `backend/.env` and re-run `seed.py` to populate ChromaDB embeddings with `gemini-embedding-001` and enable live multilingual `gemini-3.5-flash-lite` generation.
-  - Configure PostgreSQL (`DATABASE_URL`) and Redis (`REDIS_URL`) for production deployment.
-  - Consider code-splitting Vite output (`dist/assets/index-*.js` is currently ~710 kB gzip ~221 kB due to `framer-motion` + `react-day-picker` + Radix).
+- **Active Branch:** `s_updated` (`d49a5cf`, awaiting merge into `main`; `main` is `c9e6bd3`, `try-heroui` is `db66ef8`).
+- **Verified Working (`s_updated`):**
+  - Backend `pytest`: `21/21` passed (`8.33s`, 3 deprecation warnings).
+  - Frontend `vitest`: `6/6` files, `14/14` tests passed (`5.75s`).
+  - Production build: `tsc -b && vite build` passed (`1.03s`; lazy-loaded `ProofView` `14.71 kB`, `AdminView` `169.68 kB`, initial `index` `577.52 kB` / gzip `182.74 kB`).
+  - Live QA (`1440×900` & `375×812`, Dark/Light): `0` console errors, `0` horizontal overflow, `0` raw `<select>`/`type="date"`, mobile bottom tab bar, PWA manifest registered, and real offline `eval.py` (`40/50 passed`, `Top-3=73.3%`, `Faithfulness=100.0%`, `ExactQuote=100.0%`, `Refusals=90.0%`).
+- **Pending / Known Caveats:**
+  - Add `GEMINI_API_KEY` in `backend/.env` and re-run `seed.py` + `eval.py` for live Gemini embeddings/multilingual synthesis.
+  - Configure PostgreSQL (`DATABASE_URL`), Redis (`REDIS_URL`), and `ENVIRONMENT=production` for production deployment.
