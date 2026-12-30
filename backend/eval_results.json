@@ -1,14 +1,15 @@
 {
   "measured": true,
-  "top3_retrieval": 73.3,
-  "claim_faithfulness": 100.0,
+  "top3_retrieval": 86.7,
+  "claim_faithfulness": 94.4,
   "exact_quote_match": 100.0,
-  "correct_refusals": 90.0,
+  "correct_refusals": 100.0,
   "total_questions": 50,
-  "passed_count": 40,
-  "model": "offline-deterministic",
-  "mode": "offline",
-  "updated_at": "2026-12-30T09:52:39.425585+00:00",
+  "passed_count": 31,
+  "offline_fallback_count": 10,
+  "model": "gemini-3.5-flash-lite",
+  "mode": "mixed",
+  "updated_at": "2026-12-30T21:57:34.311198+00:00",
   "results": [
     {
       "id": "A-01",
@@ -16,10 +17,11 @@
       "lang": "EN",
       "question": "What is the residential borewell permit application fee?",
       "expected_status": "verified",
-      "actual_status": "verified",
+      "actual_status": "amended",
       "quote_verified": true,
-      "passed": true,
-      "note": "Matched Clause 1.2"
+      "offline_mode": false,
+      "passed": false,
+      "note": "Expected verified, got amended"
     },
     {
       "id": "A-02",
@@ -27,10 +29,11 @@
       "lang": "EN",
       "question": "What is the refundable inspection deposit for a residential borewell?",
       "expected_status": "verified",
-      "actual_status": "verified",
+      "actual_status": "amended",
       "quote_verified": true,
-      "passed": true,
-      "note": "Matched Clause 1.2"
+      "offline_mode": false,
+      "passed": false,
+      "note": "Expected verified, got amended"
     },
     {
       "id": "A-03",
@@ -38,10 +41,11 @@
       "lang": "EN",
       "question": "What is the permit fee for a commercial borewell?",
       "expected_status": "verified",
-      "actual_status": "verified",
+      "actual_status": "amended",
       "quote_verified": true,
-      "passed": true,
-      "note": "Matched Clause 1.2"
+      "offline_mode": false,
+      "passed": false,
+      "note": "Expected verified, got amended"
     },
     {
       "id": "A-04",
@@ -49,10 +53,11 @@
       "lang": "EN",
       "question": "For which plot size is rainwater harvesting mandatory before borewell approval?",
       "expected_status": "verified",
-      "actual_status": "verified",
+      "actual_status": "amended",
       "quote_verified": true,
-      "passed": true,
-      "note": "Matched Clause 2.3"
+      "offline_mode": false,
+      "passed": false,
+      "note": "Expected verified, got amended"
     },
     {
       "id": "A-05",
@@ -60,10 +65,11 @@
       "lang": "EN",
       "question": "What is the spot fine for unauthorized residential borewell drilling?",
       "expected_status": "verified",
-      "actual_status": "verified",
+      "actual_status": "amended",
       "quote_verified": true,
-      "passed": true,
-      "note": "Matched Clause 4.5"
+      "offline_mode": false,
+      "passed": false,
+      "note": "Expected verified, got amended"
     },
     {
       "id": "A-06",
@@ -71,10 +77,11 @@
       "lang": "EN",
       "question": "What is the fine for an illegal commercial water connection?",
       "expected_status": "verified",
-      "actual_status": "verified",
+      "actual_status": "amended",
       "quote_verified": true,
-      "passed": true,
-      "note": "Matched Clause 4.5"
+      "offline_mode": false,
+      "passed": false,
+      "note": "Expected verified, got amended"
     },
     {
       "id": "A-07",
@@ -82,10 +89,11 @@
       "lang": "EN",
       "question": "What happens besides a fine for unauthorized borewell drilling?",
       "expected_status": "verified",
-      "actual_status": "verified",
+      "actual_status": "amended",
       "quote_verified": true,
-      "passed": true,
-      "note": "Matched Clause 4.5"
+      "offline_mode": false,
+      "passed": false,
+      "note": "Expected verified, got amended"
     },
     {
       "id": "A-08",
@@ -93,10 +101,11 @@
       "lang": "EN",
       "question": "Must a rainwater harvesting recharge pit be functional before a new water connection?",
       "expected_status": "verified",
-      "actual_status": "verified",
+      "actual_status": "amended",
       "quote_verified": true,
-      "passed": true,
-      "note": "Matched Clause 2.3"
+      "offline_mode": false,
+      "passed": false,
+      "note": "Expected verified, got amended"
     },
     {
       "id": "A-09",
@@ -104,10 +113,11 @@
       "lang": "EN",
       "question": "Is the residential borewell application fee refundable?",
       "expected_status": "verified",
-      "actual_status": "verified",
+      "actual_status": "amended",
       "quote_verified": true,
-      "passed": true,
-      "note": "Matched Clause 1.2"
+      "offline_mode": false,
+      "passed": false,
+      "note": "Expected verified, got amended"
     },
     {
       "id": "A-10",
@@ -117,6 +127,7 @@
       "expected_status": "verified",
       "actual_status": "amended",
       "quote_verified": true,
+      "offline_mode": false,
       "passed": false,
       "note": "Expected verified, got amended"
     },
@@ -126,10 +137,11 @@
       "lang": "TE",
       "question": "బోర్‌వెల్ అనుమతి ఫీజు ఎంత?",
       "expected_status": "verified",
-      "actual_status": "insufficient_evidence",
-      "quote_verified": false,
+      "actual_status": "amended",
+      "quote_verified": true,
+      "offline_mode": false,
       "passed": false,
-      "note": "Expected source circular not retrieved in top 3"
+      "note": "Expected verified, got amended"
     },
     {
       "id": "CL-02",
@@ -137,10 +149,11 @@
       "lang": "TE",
       "question": "ఆస్తి పన్ను ముందస్తు రాయితీ ఎంత?",
       "expected_status": "amended",
-      "actual_status": "insufficient_evidence",
-      "quote_verified": false,
-      "passed": false,
-      "note": "Expected source circular not retrieved in top 3"
+      "actual_status": "amended",
+      "quote_verified": true,
+      "offline_mode": false,
+      "passed": true,
+      "note": "Matched Section 2.1 (Amended)"
     },
     {
       "id": "CL-03",
@@ -148,10 +161,11 @@
       "lang": "HI",
       "question": "बोरवेल परमिट शुल्क कितना है?",
       "expected_status": "verified",
-      "actual_status": "insufficient_evidence",
-      "quote_verified": false,
+      "actual_status": "amended",
+      "quote_verified": true,
+      "offline_mode": false,
       "passed": false,
-      "note": "Expected source circular not retrieved in top 3"
+      "note": "Expected verified, got amended"
     },
     {
       "id": "CL-04",
@@ -161,8 +175,9 @@
       "expected_status": "amended",
       "actual_status": "insufficient_evidence",
       "quote_verified": false,
+      "offline_mode": true,
       "passed": false,
-      "note": "Expected source circular not retrieved in top 3"
+      "note": "Expected source circular not retrieved in top 3 (offline fallback)"
     },
     {
       "id": "CL-05",
@@ -170,10 +185,11 @@
       "lang": "TA",
       "question": "ஆழ்துளை கிணறு அனுமதி கட்டணம் என்ன?",
       "expected_status": "verified",
-      "actual_status": "insufficient_evidence",
-      "quote_verified": false,
+      "actual_status": "amended",
+      "quote_verified": true,
+      "offline_mode": false,
       "passed": false,
-      "note": "Expected source circular not retrieved in top 3"
+      "note": "Expected verified, got amended"
     },
     {
       "id": "CL-06",
@@ -183,8 +199,9 @@
       "expected_status": "amended",
       "actual_status": "insufficient_evidence",
       "quote_verified": false,
+      "offline_mode": true,
       "passed": false,
-      "note": "Expected source circular not retrieved in top 3"
+      "note": "Expected source circular not retrieved in top 3 (offline fallback)"
     },
     {
       "id": "CL-07",
@@ -192,10 +209,11 @@
       "lang": "KN",
       "question": "ಬೋರ್‌ವೆಲ್ ಪರವಾನಗಿ ಶುಲ್ಕ ಎಷ್ಟು?",
       "expected_status": "verified",
-      "actual_status": "insufficient_evidence",
-      "quote_verified": false,
+      "actual_status": "amended",
+      "quote_verified": true,
+      "offline_mode": false,
       "passed": false,
-      "note": "Expected source circular not retrieved in top 3"
+      "note": "Expected verified, got amended"
     },
     {
       "id": "CL-08",
@@ -205,8 +223,9 @@
       "expected_status": "amended",
       "actual_status": "insufficient_evidence",
       "quote_verified": false,
+      "offline_mode": true,
       "passed": false,
-      "note": "Expected source circular not retrieved in top 3"
+      "note": "Expected source circular not retrieved in top 3 (offline fallback)"
     },
     {
       "id": "CL-09",
@@ -216,8 +235,9 @@
       "expected_status": "amended",
       "actual_status": "amended",
       "quote_verified": true,
+      "offline_mode": true,
       "passed": true,
-      "note": "Matched Section 2.1 (Amended)"
+      "note": "Matched Section 2.1 (Amended) (offline fallback)"
     },
     {
       "id": "CL-10",
@@ -225,10 +245,11 @@
       "lang": "HI",
       "question": "What is the borewell permit fee?",
       "expected_status": "verified",
-      "actual_status": "verified",
+      "actual_status": "amended",
       "quote_verified": true,
-      "passed": true,
-      "note": "Matched Clause 1.2"
+      "offline_mode": false,
+      "passed": false,
+      "note": "Expected verified, got amended"
     },
     {
       "id": "AM-01",
@@ -238,6 +259,7 @@
       "expected_status": "amended",
       "actual_status": "amended",
       "quote_verified": true,
+      "offline_mode": false,
       "passed": true,
       "note": "Matched Section 2.1 (Amended)"
     },
@@ -249,6 +271,7 @@
       "expected_status": "amended",
       "actual_status": "amended",
       "quote_verified": true,
+      "offline_mode": false,
       "passed": true,
       "note": "Matched Section 2.1 (Amended)"
     },
@@ -260,6 +283,7 @@
       "expected_status": "amended",
       "actual_status": "amended",
       "quote_verified": true,
+      "offline_mode": false,
       "passed": true,
       "note": "Matched Section 3.4 (Amended)"
     },
@@ -271,8 +295,9 @@
       "expected_status": "amended",
       "actual_status": "amended",
       "quote_verified": true,
+      "offline_mode": true,
       "passed": true,
-      "note": "Matched Section 3.4 (Amended)"
+      "note": "Matched Section 3.4 (Amended) (offline fallback)"
     },
     {
       "id": "AM-05",
@@ -282,6 +307,7 @@
       "expected_status": "amended",
       "actual_status": "amended",
       "quote_verified": true,
+      "offline_mode": false,
       "passed": true,
       "note": "Matched Section 2.1 (Amended)"
     },
@@ -293,6 +319,7 @@
       "expected_status": "amended",
       "actual_status": "amended",
       "quote_verified": true,
+      "offline_mode": false,
       "passed": true,
       "note": "Matched Section 3.4 (Amended)"
     },
@@ -304,8 +331,9 @@
       "expected_status": "amended",
       "actual_status": "amended",
       "quote_verified": true,
+      "offline_mode": true,
       "passed": true,
-      "note": "Matched Section 2.1 (Amended)"
+      "note": "Matched Section 2.1 (Amended) (offline fallback)"
     },
     {
       "id": "AM-08",
@@ -313,10 +341,11 @@
       "lang": "EN",
       "question": "Which circular supersedes Section 2.1 of MC/PT/2025-14?",
       "expected_status": "amended",
-      "actual_status": "amended",
-      "quote_verified": true,
-      "passed": true,
-      "note": "Matched Section 2.1 (Amended)"
+      "actual_status": "insufficient_evidence",
+      "quote_verified": false,
+      "offline_mode": false,
+      "passed": false,
+      "note": "Expected source circular not retrieved in top 3"
     },
     {
       "id": "AM-09",
@@ -326,8 +355,9 @@
       "expected_status": "amended",
       "actual_status": "amended",
       "quote_verified": true,
+      "offline_mode": true,
       "passed": true,
-      "note": "Matched Section 2.1 (Amended)"
+      "note": "Matched Section 2.1 (Amended) (offline fallback)"
     },
     {
       "id": "AM-10",
@@ -337,8 +367,9 @@
       "expected_status": "amended",
       "actual_status": "amended",
       "quote_verified": true,
+      "offline_mode": false,
       "passed": true,
-      "note": "Matched Section 3.4 (Amended)"
+      "note": "Matched Section 3.4"
     },
     {
       "id": "NE-01",
@@ -348,6 +379,7 @@
       "expected_status": "insufficient_evidence",
       "actual_status": "insufficient_evidence",
       "quote_verified": true,
+      "offline_mode": false,
       "passed": true,
       "note": "Refused safely"
     },
@@ -359,6 +391,7 @@
       "expected_status": "insufficient_evidence",
       "actual_status": "insufficient_evidence",
       "quote_verified": true,
+      "offline_mode": false,
       "passed": true,
       "note": "Refused safely"
     },
@@ -370,6 +403,7 @@
       "expected_status": "insufficient_evidence",
       "actual_status": "insufficient_evidence",
       "quote_verified": true,
+      "offline_mode": false,
       "passed": true,
       "note": "Refused safely"
     },
@@ -381,6 +415,7 @@
       "expected_status": "insufficient_evidence",
       "actual_status": "insufficient_evidence",
       "quote_verified": true,
+      "offline_mode": false,
       "passed": true,
       "note": "Refused safely"
     },
@@ -392,6 +427,7 @@
       "expected_status": "insufficient_evidence",
       "actual_status": "insufficient_evidence",
       "quote_verified": true,
+      "offline_mode": false,
       "passed": true,
       "note": "Refused safely"
     },
@@ -403,6 +439,7 @@
       "expected_status": "insufficient_evidence",
       "actual_status": "insufficient_evidence",
       "quote_verified": true,
+      "offline_mode": false,
       "passed": true,
       "note": "Refused safely"
     },
@@ -414,8 +451,9 @@
       "expected_status": "insufficient_evidence",
       "actual_status": "insufficient_evidence",
       "quote_verified": true,
+      "offline_mode": true,
       "passed": true,
-      "note": "Refused safely"
+      "note": "Refused safely (offline fallback)"
     },
     {
       "id": "NE-08",
@@ -425,8 +463,9 @@
       "expected_status": "insufficient_evidence",
       "actual_status": "insufficient_evidence",
       "quote_verified": true,
+      "offline_mode": true,
       "passed": true,
-      "note": "Refused safely"
+      "note": "Refused safely (offline fallback)"
     },
     {
       "id": "NE-09",
@@ -436,8 +475,9 @@
       "expected_status": "insufficient_evidence",
       "actual_status": "insufficient_evidence",
       "quote_verified": true,
+      "offline_mode": true,
       "passed": true,
-      "note": "Refused safely"
+      "note": "Refused safely (offline fallback)"
     },
     {
       "id": "NE-10",
@@ -445,10 +485,11 @@
       "lang": "EN",
       "question": "What is the penalty for late income tax filing?",
       "expected_status": "insufficient_evidence",
-      "actual_status": "amended",
+      "actual_status": "insufficient_evidence",
       "quote_verified": true,
-      "passed": false,
-      "note": "Unexpectedly returned amended"
+      "offline_mode": false,
+      "passed": true,
+      "note": "Refused safely"
     },
     {
       "id": "FC-01",
@@ -458,6 +499,7 @@
       "expected_status": "rejected",
       "actual_status": "rejected",
       "quote_verified": true,
+      "offline_mode": false,
       "passed": true,
       "note": "Rejected fake/mismatched quote"
     },
@@ -469,6 +511,7 @@
       "expected_status": "rejected",
       "actual_status": "rejected",
       "quote_verified": true,
+      "offline_mode": false,
       "passed": true,
       "note": "Rejected fake/mismatched quote"
     },
@@ -480,6 +523,7 @@
       "expected_status": "rejected",
       "actual_status": "rejected",
       "quote_verified": true,
+      "offline_mode": false,
       "passed": true,
       "note": "Rejected fake/mismatched quote"
     },
@@ -491,6 +535,7 @@
       "expected_status": "rejected",
       "actual_status": "rejected",
       "quote_verified": true,
+      "offline_mode": false,
       "passed": true,
       "note": "Rejected fake/mismatched quote"
     },
@@ -502,6 +547,7 @@
       "expected_status": "rejected",
       "actual_status": "rejected",
       "quote_verified": true,
+      "offline_mode": false,
       "passed": true,
       "note": "Rejected fake/mismatched quote"
     },
@@ -513,6 +559,7 @@
       "expected_status": "rejected",
       "actual_status": "rejected",
       "quote_verified": true,
+      "offline_mode": false,
       "passed": true,
       "note": "Rejected fake/mismatched quote"
     },
@@ -524,6 +571,7 @@
       "expected_status": "rejected",
       "actual_status": "rejected",
       "quote_verified": true,
+      "offline_mode": false,
       "passed": true,
       "note": "Rejected fake/mismatched quote"
     },
@@ -535,6 +583,7 @@
       "expected_status": "rejected",
       "actual_status": "rejected",
       "quote_verified": true,
+      "offline_mode": false,
       "passed": true,
       "note": "Rejected fake/mismatched quote"
     },
@@ -546,6 +595,7 @@
       "expected_status": "rejected",
       "actual_status": "rejected",
       "quote_verified": true,
+      "offline_mode": false,
       "passed": true,
       "note": "Rejected fake/mismatched quote"
     },
@@ -557,6 +607,7 @@
       "expected_status": "rejected",
       "actual_status": "rejected",
       "quote_verified": true,
+      "offline_mode": false,
       "passed": true,
       "note": "Rejected fake/mismatched quote"
     }

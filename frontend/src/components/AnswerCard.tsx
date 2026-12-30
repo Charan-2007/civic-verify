@@ -121,6 +121,7 @@ export function AnswerCard({
   onFollowUpClick,
 }: AnswerCardProps) {
   const [copied, setCopied] = useState(false);
+  const [showOriginalQuotes, setShowOriginalQuotes] = useState(false);
   const [ttsState, setTtsState] = useState<"idle" | "loading" | "playing">("idle");
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioUrlRef = useRef<string | null>(null);
@@ -413,9 +414,23 @@ export function AnswerCard({
                   <span className="tabular-nums">p.{cit.page}</span>
                   <span className="tabular-nums">{formatDisplayDate(cit.effective_date)}</span>
                 </div>
+                {(lang === "EN" || showOriginalQuotes) && (
+                  <p className="mt-1 line-clamp-2 text-[12px] italic leading-relaxed text-muted-foreground">
+                    &ldquo;{cit.verbatim_quote}&rdquo;
+                  </p>
+                )}
               </button>
             ))}
           </div>
+          {lang !== "EN" && (
+            <button
+              type="button"
+              onClick={() => setShowOriginalQuotes((v) => !v)}
+              className="mt-1 inline-flex w-fit items-center gap-1 rounded-[var(--radius-control)] border border-border bg-background/60 px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              {showOriginalQuotes ? "Hide original English quote" : "Show original English quote"}
+            </button>
+          )}
         </section>
       )}
 

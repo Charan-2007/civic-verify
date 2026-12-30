@@ -165,6 +165,10 @@ cd "d:\Civic Verify\frontend"; npm run test:e2e                         # Playwr
 ---
 
 ## 7. Changelog (Reverse Chronological)
+- **2026-12-31 (`v1.2.1` — Benchmark Results Sync & Original English Quote Toggle on `main`):**
+  - Committed fresh `backend/eval_results.json` from `eval.py --clean-corpus` (`mixed / gemini-3.5-flash-lite`, `fallbacks=10`: `31/50 passed`, **`Top-3=86.7%`**, **`Faithfulness=94.4%`**, **`ExactQuote=100.0%`**, **`Refusals=100.0%`**).
+  - Added compact `Show original English quote` / `Hide original English quote` toggle inside `AnswerCard.tsx` Source Clauses for non-English sessions so judges can verify exact character-for-character PDF citations inline.
+  - Bumped `frontend/package.json` to **`"version": "1.2.1"`**.
 - **2026-12-31 (`v1.2.0` — Theme Logos, Neural TTS Speaker Button & `A-`/`A`/`A+` Scaling on `main`):**
   - Cropped Gemini sparkle watermark from both uploaded logo images and exported `frontend/public/logo-light.png` & `frontend/public/logo-dark.png` (256×256 PNGs); updated `Header.tsx` to swap logos automatically with theme.
   - Added `edge-tts>=6.1.0` to `backend/requirements.txt` and `POST /api/tts` streaming neural MP3 voices (`en-IN-NeerjaNeural`, `te-IN-ShrutiNeural`, `hi-IN-SwaraNeural`, `ta-IN-PallaviNeural`, `kn-IN-SapnaNeural`). Added a **Listen / Stop** Speaker button in `AnswerCard.tsx` with automatic browser `speechSynthesis` fallback.
