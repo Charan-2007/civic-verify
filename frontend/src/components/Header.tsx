@@ -116,7 +116,7 @@ export function Header({
                   }}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "relative inline-flex min-h-[34px] items-center gap-1.5 rounded-[calc(var(--radius-control)-2px)] px-3.5 text-[13px] font-medium",
+                    "relative inline-flex min-h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[calc(var(--radius-control)-2px)] px-2.5 text-[13px] font-medium lg:px-3.5",
                     "transition-colors duration-150 active:scale-[0.98]",
                     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     active

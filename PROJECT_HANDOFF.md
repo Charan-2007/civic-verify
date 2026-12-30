@@ -165,6 +165,10 @@ cd "d:\Civic Verify\frontend"; npm run test:e2e                         # Playwr
 ---
 
 ## 7. Changelog (Reverse Chronological)
+- **2026-12-31 (`v1.1.2` — Localized Demo Circular Titles & Header Overflow Hardening on `main`):**
+  - Added `CIRCULAR_TITLES_BY_CODE` (`MC/PT/2026-03`, `MC/WS/2026-05`, `MC/PT/2025-14`, `MC/WS/2025-08`) across `EN`, `TE`, `HI`, `TA`, and `KN` in `CitizenView.tsx`, keeping the original title as fallback for newly uploaded Admin PDFs.
+  - Added `whitespace-nowrap`, `shrink-0`, and responsive padding (`px-2.5 lg:px-3.5`) to desktop nav links in `Header.tsx` so longer Telugu/Tamil nav labels never clip right-side controls.
+  - Bumped `frontend/package.json` to `"version": "1.1.2"`.
 - **2026-12-31 (`v1.1.1` — Localize Circular Cards & Format Card Dates on `main`):**
   - Localized `"View circular"`, `"Ask about this"`, `"Compare with active rule"`, `"Close"`, and `"Demo data"` across all 5 languages (`EN`, `TE`, `HI`, `TA`, `KN`) in `CitizenView.tsx`.
   - Formatted circular card effective dates with `formatDisplayDate()` (`1 Apr 2026`, `1 Jul 2026`, `1 Apr 2025`).

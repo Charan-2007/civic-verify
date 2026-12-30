@@ -52,6 +52,41 @@ interface RecentQueryItem {
   timestamp: number;
 }
 
+const CIRCULAR_TITLES_BY_CODE: Record<string, Partial<Record<LangCode, string>>> = {
+  "MC/PT/2026-03": {
+    EN: "Property Tax Amendment Circular 2026",
+    TE: "ఆస్తి పన్ను సవరణ సర్క్యులర్ 2026",
+    HI: "संपत्ति कर संशोधन परिपत्र 2026",
+    TA: "சொத்து வரி திருத்தச் சுற்றறிக்கை 2026",
+    KN: "ಆಸ್ತಿ ತೆರಿಗೆ ತಿದ್ದುಪಡಿ ಸುತ್ತೋಲೆ 2026",
+  },
+  "MC/WS/2026-05": {
+    EN: "Borewell Licensing Amendment Circular 2026",
+    TE: "బోర్‌వెల్ లైసెన్సింగ్ సవరణ సర్క్యులర్ 2026",
+    HI: "बोरवेल लाइसेंसिंग संशोधन परिपत्र 2026",
+    TA: "ஆழ்துளை கிணறு உரிமத் திருத்தச் சுற்றறிக்கை 2026",
+    KN: "ಬೋರ್‌ವೆಲ್ ಪರವಾನಗಿ ತಿದ್ದುಪಡಿ ಸುತ್ತೋಲೆ 2026",
+  },
+  "MC/PT/2025-14": {
+    EN: "Municipal Property Tax Circular 2025",
+    TE: "పురపాలక ఆస్తి పన్ను సర్క్యులర్ 2025",
+    HI: "नगरपालिका संपत्ति कर परिपत्र 2025",
+    TA: "நகராட்சி சொத்து வரி சுற்றறிக்கை 2025",
+    KN: "ಪುರಸಭೆ ಆಸ್ತಿ ತೆರಿಗೆ ಸುತ್ತೋಲೆ 2025",
+  },
+  "MC/WS/2025-08": {
+    EN: "Water Supply & Borewell Guidelines 2025",
+    TE: "నీటి సరఫరా మరియు బోర్‌వెల్ మార్గదర్శకాలు 2025",
+    HI: "जल आपूर्ति एवं बोरवेल दिशानिर्देश 2025",
+    TA: "குடிநீர் வழங்கல் மற்றும் ஆழ்துளை கிணறு வழிகாட்டுதல்கள் 2025",
+    KN: "ನೀರು ಸರಬರಾಜು ಮತ್ತು ಬೋರ್‌ವೆಲ್ ಮಾರ್ಗಸೂಚಿಗಳು 2025",
+  },
+};
+
+function getLocalizedCircularTitle(code: string, fallback: string, lang: LangCode): string {
+  return CIRCULAR_TITLES_BY_CODE[code]?.[lang] ?? fallback;
+}
+
 const CIRCULAR_ACTION_LABELS: Record<
   LangCode,
   {
@@ -922,7 +957,7 @@ export function CitizenView({
                       />
                     </div>
                     <p className="text-[13px] font-semibold leading-snug text-foreground">
-                      {c.title}
+                      {getLocalizedCircularTitle(c.code, c.title, lang)}
                     </p>
                     <p className="text-[12px] leading-relaxed text-muted-foreground">
                       {c.summary[lang]}
@@ -981,7 +1016,7 @@ export function CitizenView({
                         </button>
                       </div>
                       <Dialog.Title className="mt-2 text-[17px] font-semibold text-foreground">
-                        {viewingCircular.title}
+                        {getLocalizedCircularTitle(viewingCircular.code, viewingCircular.title, lang)}
                       </Dialog.Title>
                       <div className="mt-2 flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
                         <DocStatusBadge
