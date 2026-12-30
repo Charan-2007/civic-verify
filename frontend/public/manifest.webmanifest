@@ -1,0 +1,17 @@
+{
+  "name": "CivicVerify — Verified Municipal Circulars",
+  "short_name": "CivicVerify",
+  "description": "Ask about municipal rules in 5 languages and see verbatim PDF proof.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

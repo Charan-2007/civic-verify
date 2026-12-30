@@ -32,6 +32,13 @@ class CitationOut(BaseModel):
     verbatim_quote: str
 
 
+class ClaimOut(BaseModel):
+    text: str
+    clause_id: int
+    supported: bool
+    is_primary: bool = False
+
+
 class QueryResponse(BaseModel):
     answer: str
     status: AnswerStatus
@@ -40,6 +47,9 @@ class QueryResponse(BaseModel):
     citations: list[CitationOut]
     cached: bool = False
     remaining_quota: int
+    offline_mode: bool = False
+    mode: Literal["live", "offline"] | None = None
+    claims: list[ClaimOut] | None = None
 
 
 class LoginRequest(BaseModel):
@@ -60,6 +70,7 @@ class DocumentListItem(BaseModel):
     amendment_relation: AmendmentRelation
     supersedes_id: int | None = None
     clause_count: int
+    is_demo: bool = False
 
 
 class DocumentUploadResponse(DocumentListItem):
@@ -67,12 +78,30 @@ class DocumentUploadResponse(DocumentListItem):
     message: str
 
 
+class EvalCaseOut(BaseModel):
+    id: str
+    category: str
+    lang: str
+    question: str
+    expected_status: str
+    actual_status: str
+    quote_verified: bool
+    passed: bool
+    note: str = ""
+
+
 class EvalResponse(BaseModel):
-    top3_retrieval: float
-    claim_faithfulness: float
-    exact_quote_match: float
-    total_questions: int
-    updated_at: datetime
+    measured: bool = False
+    top3_retrieval: float | None = None
+    claim_faithfulness: float | None = None
+    exact_quote_match: float | None = None
+    correct_refusals: float | None = None
+    total_questions: int = 0
+    passed_count: int | None = None
+    model: str | None = None
+    mode: str | None = None
+    updated_at: datetime | None = None
+    results: list[EvalCaseOut] | None = None
 
 
 class HealthResponse(BaseModel):
@@ -80,3 +109,5 @@ class HealthResponse(BaseModel):
     chroma: str
     redis: str
     gemini_configured: bool
+    doc_count: int | None = None
+    active_doc_count: int | None = None

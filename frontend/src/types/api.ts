@@ -7,7 +7,7 @@ export type DocStatus = "active" | "superseded";
 export type AmendmentRelation = "none" | "amends" | "replaces" | "repeals";
 
 export interface Citation {
-  id: string;
+  id: number;
   document_title: string;
   clause_ref: string;
   page: number;
@@ -17,8 +17,15 @@ export interface Citation {
 }
 
 export interface QueryRequest {
-  question: string;
+  query: string;
   lang: LangCode;
+}
+
+export interface ClaimItem {
+  text: string;
+  clause_id: number;
+  supported: boolean;
+  is_primary?: boolean;
 }
 
 export interface QueryResponse {
@@ -29,6 +36,9 @@ export interface QueryResponse {
   citations: Citation[];
   cached: boolean;
   remaining_quota: number;
+  offline_mode?: boolean;
+  mode?: "live" | "offline" | null;
+  claims?: ClaimItem[] | null;
 }
 
 export interface LoginRequest {
@@ -42,13 +52,14 @@ export interface LoginResponse {
 }
 
 export interface AdminDocument {
-  id: string;
+  id: number;
   title: string;
   effective_date: string;
   status: DocStatus;
   amendment_relation: AmendmentRelation;
-  supersedes_id: string | null;
+  supersedes_id: number | null;
   clause_count: number;
+  is_demo?: boolean;
 }
 
 export interface UploadDocumentPayload {
@@ -56,15 +67,33 @@ export interface UploadDocumentPayload {
   title: string;
   effective_date: string;
   relation_type: AmendmentRelation;
-  target_doc_id?: string;
+  target_doc_id?: string | number;
+}
+
+export interface EvalCaseItem {
+  id: string;
+  category: string;
+  lang: string;
+  question: string;
+  expected_status: string;
+  actual_status: string;
+  quote_verified: boolean;
+  passed: boolean;
+  note?: string;
 }
 
 export interface EvalMetrics {
-  top3_retrieval: number;
-  claim_faithfulness: number;
-  exact_quote_match: number;
+  measured?: boolean;
+  top3_retrieval: number | null;
+  claim_faithfulness: number | null;
+  exact_quote_match: number | null;
+  correct_refusals?: number | null;
   total_questions: number;
-  updated_at: string;
+  passed_count?: number | null;
+  model?: string | null;
+  mode?: string | null;
+  updated_at: string | null;
+  results?: EvalCaseItem[] | null;
 }
 
 export interface HealthStatus {
@@ -72,4 +101,6 @@ export interface HealthStatus {
   chroma: string;
   redis: string;
   gemini_configured: boolean;
+  doc_count?: number | null;
+  active_doc_count?: number | null;
 }

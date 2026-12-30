@@ -1,17 +1,21 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import {
-  AlertTriangle,
   ArrowRight,
+  Building2,
   Check,
-  CheckCircle2,
   Copy,
   FileSearch,
-  HelpCircle,
+  FileText,
+  Printer,
+  Share2,
   ShieldCheck,
   Zap,
 } from "lucide-react";
+import { DocStatusBadge, StatusBadge } from "@/components/ui/status-badge";
+import { useToast } from "@/components/ui/toast";
 import { ToolCallCard, ToolCallGroup } from "@/components/ui/tool-call-card-clean";
+import { UI_STRINGS } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { Citation, LangCode, QueryResponse } from "@/types/api";
 
@@ -19,35 +23,71 @@ interface AnswerCardProps {
   response: QueryResponse;
   lang: LangCode;
   question?: string;
-  onCitationClick: (index: number) => void;
+  onCitationClick: (index: number, triggerEl?: HTMLElement | null) => void;
   onFollowUpClick: (question: string) => void;
 }
 
-const STATUS_CONFIG = {
-  verified: {
-    label: "Verified",
-    icon: CheckCircle2,
-    className:
-      "border-status-verified-border bg-status-verified-bg text-status-verified",
-  },
-  amended: {
-    label: "Amended · Check Date",
-    icon: AlertTriangle,
-    className:
-      "border-status-amended-border bg-status-amended-bg text-status-amended",
-  },
-  insufficient_evidence: {
-    label: "Insufficient Evidence",
-    icon: HelpCircle,
-    className:
-      "border-status-refused-border bg-status-refused-bg text-status-refused",
-  },
-} as const;
+function CitationPill({
+  citation,
+  oneBased,
+  citIdx,
+  onCitationClick,
+}: {
+  citation: Citation;
+  oneBased: number;
+  citIdx: number;
+  onCitationClick: (index: number, triggerEl?: HTMLElement | null) => void;
+}) {
+  const [hovered, setHovered] = useState(false);
+
+  return (
+    <span
+      className="relative inline-flex"
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocus={() => setHovered(true)}
+      onBlur={() => setHovered(false)}
+    >
+      <button
+        type="button"
+        onClick={(e) => onCitationClick(citIdx, e.currentTarget)}
+        aria-label={`View citation ${oneBased}: ${citation.document_title}, ${citation.clause_ref}`}
+        className={cn(
+          "mx-0.5 inline-flex min-h-[24px] min-w-[24px] items-center justify-center rounded border px-1.5 align-baseline text-[12px] font-semibold tabular-nums",
+          "transition-transform duration-150 active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          citation.doc_status === "active"
+            ? "border-status-verified-border bg-status-verified-bg text-status-verified hover:bg-status-verified-border/40"
+            : "border-status-superseded-border bg-status-superseded-bg text-status-superseded hover:bg-status-superseded-border/40",
+        )}
+      >
+        {oneBased}
+      </button>
+
+      {hovered && (
+        <span
+          role="tooltip"
+          className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 hidden w-72 -translate-x-1/2 rounded-[var(--radius-card)] border border-border bg-popover p-3 text-left text-[12px] leading-snug text-popover-foreground shadow-[var(--shadow-floating)] md:block"
+        >
+          <span className="flex items-center justify-between gap-2">
+            <span className="font-semibold text-foreground">{citation.clause_ref}</span>
+            <span className="tabular-nums text-muted-foreground">p.{citation.page}</span>
+          </span>
+          <span className="mt-0.5 block text-[11px] text-muted-foreground">
+            {citation.document_title}
+          </span>
+          <span className="mt-1.5 block line-clamp-2 italic text-foreground/90">
+            &ldquo;{citation.verbatim_quote}&rdquo;
+          </span>
+        </span>
+      )}
+    </span>
+  );
+}
 
 function renderAnswerWithCitations(
   text: string,
   citations: Citation[],
-  onCitationClick: (index: number) => void,
+  onCitationClick: (index: number, triggerEl?: HTMLElement | null) => void,
 ): ReactNode[] {
   const parts = text.split(/(\[\d+\])/g);
   return parts.map((part, idx) => {
@@ -59,22 +99,13 @@ function renderAnswerWithCitations(
     if (!cit) return <span key={idx}>{part}</span>;
 
     return (
-      <button
+      <CitationPill
         key={`${idx}-${cit.id}`}
-        type="button"
-        onClick={() => onCitationClick(citIdx)}
-        title={`${cit.document_title} (${cit.clause_ref})`}
-        aria-label={`View citation ${oneBased}: ${cit.document_title}, ${cit.clause_ref}`}
-        className={cn(
-          "mx-0.5 inline-flex min-h-[22px] min-w-[22px] items-center justify-center rounded border px-1 align-baseline text-[11px] font-semibold tabular-nums",
-          "transition-transform duration-150 active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          cit.doc_status === "active"
-            ? "border-status-verified-border bg-status-verified-bg text-status-verified hover:bg-status-verified-border/40"
-            : "border-status-superseded-border bg-status-superseded-bg text-status-superseded hover:bg-status-superseded-border/40",
-        )}
-      >
-        {oneBased}
-      </button>
+        citation={cit}
+        oneBased={oneBased}
+        citIdx={citIdx}
+        onCitationClick={onCitationClick}
+      />
     );
   });
 }
@@ -87,174 +118,230 @@ export function AnswerCard({
   onFollowUpClick,
 }: AnswerCardProps) {
   const [copied, setCopied] = useState(false);
-  const cfg = STATUS_CONFIG[response.status];
-  const StatusIcon = cfg.icon;
-  const activeCount = response.citations.filter((c) => c.doc_status === "active").length;
-  const supersededCount = response.citations.filter((c) => c.doc_status === "superseded").length;
+  const { showToast } = useToast();
+  const t = UI_STRINGS[lang];
+
+  const activeCitations = response.citations.filter((c) => c.doc_status === "active");
+  const supersededCitations = response.citations.filter((c) => c.doc_status === "superseded");
+  const showTimeline =
+    response.status === "amended" &&
+    activeCitations.length > 0 &&
+    supersededCitations.length > 0;
 
   useEffect(() => {
     setCopied(false);
   }, [response.answer]);
 
-  const handleCopyAnswer = async () => {
-    const lines = [
+  const buildPlainText = () =>
+    [
       question ? `Q: ${question}` : "",
-      `[${cfg.label} · ${lang}]`,
+      `[${t.statusLabels[response.status]} · ${lang}]`,
       response.answer,
-      response.action_step ? `\nNext step: ${response.action_step}` : "",
-    ].filter(Boolean);
+      response.action_step ? `\n${t.nextStepTitle}: ${response.action_step}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+  const handleCopyAnswer = async () => {
     try {
-      await navigator.clipboard.writeText(lines.join("\n"));
+      await navigator.clipboard.writeText(buildPlainText());
       setCopied(true);
+      showToast(t.copied, "success");
       window.setTimeout(() => setCopied(false), 1600);
     } catch {
-      // Ignore clipboard failures in restricted contexts
+      showToast("Copy unavailable in this browser context", "error");
     }
+  };
+
+  const handleShare = async () => {
+    const shareText = buildPlainText();
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: "CivicVerify", text: shareText });
+      } else {
+        await navigator.clipboard.writeText(shareText);
+        showToast(t.shared, "success");
+      }
+    } catch {
+      // User dismissed native share dialog
+    }
+  };
+
+  const handlePrint = () => {
+    window.print();
   };
 
   return (
     <motion.article
+      data-lang={lang}
+      lang={t.bcp47}
       initial={{ opacity: 0, y: 8, scale: 0.99 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
-      className="rounded-xl border border-border bg-card p-4 sm:p-6"
+      className="flex flex-col gap-5 rounded-[var(--radius-card)] border border-border bg-card p-4 shadow-[var(--shadow-card)] sm:p-6"
     >
-      {/* Top status, language tag, quota, and Copy Answer */}
+      {/* 1. Status banner */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3.5">
         <div className="flex flex-wrap items-center gap-2">
-          <span
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium",
-              cfg.className,
-            )}
-          >
-            <StatusIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>{cfg.label}</span>
+          <StatusBadge
+            status={response.status}
+            label={t.statusLabels[response.status]}
+          />
+          <span className="inline-flex items-center rounded-[var(--radius-control)] border border-border bg-muted/60 px-2 py-0.5 text-[12px] font-medium text-muted-foreground">
+            {t.nativeName}
           </span>
-
-          <span className="inline-flex items-center rounded-md border border-border bg-muted/60 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-            {lang}
-          </span>
-
           {response.cached && (
-            <span className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/60 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+            <span className="inline-flex items-center gap-1 rounded-[var(--radius-control)] border border-border bg-muted/60 px-2 py-0.5 text-[12px] font-medium text-muted-foreground">
               <Zap className="h-3 w-3" aria-hidden="true" />
-              Cached
+              {t.cached}
+            </span>
+          )}
+          {response.offline_mode && (
+            <span
+              data-testid="offline-mode-badge"
+              className="inline-flex items-center gap-1 rounded-[var(--radius-control)] border border-status-amended-border bg-status-amended-bg px-2 py-0.5 text-[12px] font-semibold text-status-amended"
+            >
+              Offline mode
             </span>
           )}
         </div>
-
-        <button
-          type="button"
-          onClick={() => void handleCopyAnswer()}
-          aria-label={copied ? "Answer copied" : "Copy answer"}
-          className={cn(
-            "inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-xs font-medium text-muted-foreground",
-            "transition-colors hover:bg-muted hover:text-foreground active:scale-[0.98]",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          )}
-        >
-          {copied ? (
-            <>
-              <Check className="h-3.5 w-3.5 text-status-verified" aria-hidden="true" />
-              <span className="text-status-verified">Copied</span>
-            </>
-          ) : (
-            <>
-              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Copy Answer</span>
-            </>
-          )}
-        </button>
       </div>
 
-      {/* Main plain-language answer */}
-      <p className="mt-4 text-[15px] leading-relaxed text-foreground sm:text-base sm:leading-relaxed">
-        {renderAnswerWithCitations(response.answer, response.citations, onCitationClick)}
-      </p>
-
-      {/* Compact citation strip */}
-      {response.citations.length > 0 && (
-        <div className="mt-4 flex flex-wrap gap-1.5" aria-label="Cited clauses">
-          {response.citations.map((cit, idx) => (
-            <button
-              key={cit.id}
-              type="button"
-              onClick={() => onCitationClick(idx)}
-              className={cn(
-                "inline-flex min-h-[34px] max-w-full items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-2.5 text-xs",
-                "transition-colors hover:bg-muted active:scale-[0.98]",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+      {/* 2. Direct answer in simple words with [1] [2] pills — or calm No Evidence screen */}
+      {response.status === "insufficient_evidence" ? (
+        <div className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-status-refused-border bg-status-refused-bg/60 p-4">
+          <div className="flex items-start gap-2.5">
+            <Building2 className="mt-0.5 h-5 w-5 shrink-0 text-status-refused" aria-hidden="true" />
+            <div className="flex flex-col gap-1.5">
+              <h3 className="text-[15px] font-semibold text-foreground">
+                {t.noEvidenceTitle}
+              </h3>
+              {question && (
+                <p className="text-[13px] text-muted-foreground">
+                  {t.noEvidenceSearched(question)}
+                </p>
               )}
-            >
-              <span
-                className={cn(
-                  "inline-flex h-4 w-4 shrink-0 items-center justify-center rounded text-[10px] font-semibold tabular-nums",
-                  cit.doc_status === "active"
-                    ? "bg-status-verified-bg text-status-verified"
-                    : "bg-status-superseded-bg text-status-superseded",
-                )}
-              >
-                {idx + 1}
-              </span>
-              <span className="truncate font-medium text-foreground">
-                {cit.clause_ref}
-              </span>
-              <span className="shrink-0 tabular-nums text-muted-foreground">
-                p.{cit.page}
-              </span>
-              {cit.doc_status === "superseded" && (
-                <span className="shrink-0 text-[10px] font-medium text-status-superseded">
-                  Superseded
-                </span>
-              )}
-            </button>
-          ))}
+              <p className="text-[15px] leading-relaxed text-foreground">
+                {response.answer}
+              </p>
+              <p className="text-[13px] leading-relaxed text-muted-foreground">
+                {t.noEvidenceAdvice}
+              </p>
+            </div>
+          </div>
         </div>
+      ) : (
+        <p className="text-[15px] text-foreground sm:text-[17px]">
+          {renderAnswerWithCitations(response.answer, response.citations, onCitationClick)}
+        </p>
       )}
 
-      {/* Highlighted Action step box */}
-      {response.action_step && (
-        <div className="mt-5 rounded-lg border border-status-verified-border/70 bg-status-verified-bg/45 px-3.5 py-3">
-          <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-status-verified">
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>What to do next</span>
+      {/* Amended timeline (real backend citations only) */}
+      {showTimeline && (
+        <section
+          aria-label={t.amendedTimelineTitle}
+          className="rounded-[var(--radius-card)] border border-status-amended-border bg-status-amended-bg/45 p-4"
+        >
+          <h3 className="mb-3 text-[12px] font-semibold uppercase tracking-wider text-status-amended">
+            {t.amendedTimelineTitle}
+          </h3>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_auto_1fr] md:items-center">
+            <div className="rounded-[var(--radius-control)] border border-status-superseded-border bg-card/80 p-3">
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <DocStatusBadge status="superseded" label={t.supersededLabel} />
+                <span className="text-[12px] tabular-nums text-muted-foreground">
+                  {supersededCitations[0].effective_date}
+                </span>
+              </div>
+              <p className="text-[13px] font-medium text-muted-foreground">
+                {supersededCitations[0].document_title} · {supersededCitations[0].clause_ref}
+              </p>
+              <p className="mt-1 line-through decoration-status-superseded/60 text-[13px] text-muted-foreground">
+                {supersededCitations[0].verbatim_quote}
+              </p>
+            </div>
+
+            <div className="flex justify-center text-status-amended" aria-hidden="true">
+              <ArrowRight className="h-4 w-4 rotate-90 md:rotate-0" />
+            </div>
+
+            <div className="rounded-[var(--radius-control)] border border-status-verified-border bg-card p-3">
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <DocStatusBadge status="active" label={t.activeLabel} />
+                <span className="text-[12px] tabular-nums text-muted-foreground">
+                  {activeCitations[0].effective_date}
+                </span>
+              </div>
+              <p className="text-[13px] font-medium text-foreground">
+                {activeCitations[0].document_title} · {activeCitations[0].clause_ref}
+              </p>
+              <p className="mt-1 text-[13px] text-foreground">
+                {activeCitations[0].verbatim_quote}
+              </p>
+            </div>
           </div>
-          <p className="text-sm leading-relaxed text-foreground">
+        </section>
+      )}
+
+      {/* 3. "What you should do next" box from action_step */}
+      {response.action_step && (
+        <div className="rounded-[var(--radius-card)] border border-brand-border bg-brand-muted/50 px-4 py-3.5">
+          <div className="mb-1 flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider text-brand">
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{t.nextStepTitle}</span>
+          </div>
+          <p className="text-[15px] leading-relaxed text-foreground">
             {response.action_step}
           </p>
         </div>
       )}
 
-      {/* Follow-up chips */}
-      {response.follow_ups.length > 0 && (
-        <div className="mt-5">
-          <span className="mb-2 block text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-            Follow-up questions
-          </span>
-          <div className="flex flex-wrap gap-2">
-            {response.follow_ups.map((item) => (
+      {/* 4. Source cards */}
+      {response.citations.length > 0 && (
+        <section aria-label={t.sourcesTitle}>
+          <h3 className="mb-2.5 text-[12px] font-semibold uppercase tracking-wider text-muted-foreground">
+            {t.sourcesTitle}
+          </h3>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {response.citations.map((cit, idx) => (
               <button
-                key={item}
+                key={`${cit.id}-${idx}`}
                 type="button"
-                onClick={() => onFollowUpClick(item)}
+                onClick={(e) => onCitationClick(idx, e.currentTarget)}
                 className={cn(
-                  "inline-flex min-h-[38px] items-center rounded-lg border border-border bg-background px-3 py-1.5 text-left text-xs font-medium text-foreground",
-                  "transition-colors hover:bg-muted active:scale-[0.98]",
+                  "flex min-h-[76px] flex-col items-start justify-between gap-2 rounded-[var(--radius-card)] border border-border bg-muted/35 p-3 text-left",
+                  "transition-colors hover:border-brand-border hover:bg-muted/70 active:scale-[0.99]",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 )}
               >
-                {item}
+                <div className="flex w-full items-start justify-between gap-2">
+                  <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-semibold text-foreground">
+                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-border bg-card text-[11px] font-semibold tabular-nums">
+                      {idx + 1}
+                    </span>
+                    <FileText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <span className="truncate">{cit.document_title}</span>
+                  </span>
+                  <DocStatusBadge
+                    status={cit.doc_status}
+                    label={cit.doc_status === "active" ? t.activeLabel : t.supersededLabel}
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-muted-foreground">
+                  <span className="font-medium text-foreground/90">{cit.clause_ref}</span>
+                  <span className="tabular-nums">p.{cit.page}</span>
+                  <span className="tabular-nums">{cit.effective_date}</span>
+                </div>
               </button>
             ))}
           </div>
-        </div>
+        </section>
       )}
 
-      {/* Collapsible verification trace */}
-      <div className="mt-5 border-t border-border pt-4">
+      {/* 5. Verification trace (collapsed) */}
+      <div className="border-t border-border pt-4">
         <ToolCallGroup
-          label="Verification trace · 2 checks"
+          label={`${t.traceLabel} · 2 checks`}
           defaultOpen={false}
           duration={response.cached ? 42 : 680}
         >
@@ -262,13 +349,13 @@ export function AnswerCard({
             name="retrieve_clauses"
             summary={
               response.citations.length > 0
-                ? `Matched ${response.citations.length} clause${response.citations.length === 1 ? "" : "s"} (${activeCount} active${supersededCount ? `, ${supersededCount} superseded` : ""})`
+                ? `Matched ${response.citations.length} clause${response.citations.length === 1 ? "" : "s"} (${activeCitations.length} active${supersededCitations.length ? `, ${supersededCitations.length} superseded` : ""})`
                 : "No matching municipal clauses above confidence threshold"
             }
             icon={<FileSearch className="h-4 w-4" aria-hidden="true" />}
             status="success"
             duration={response.cached ? 18 : 420}
-            args={{ top_k: 5, include_amendments: true }}
+            args={{ top_k: 6, include_amendments: true }}
             result={{
               matched_clauses: response.citations.map((c) => ({
                 id: c.id,
@@ -298,6 +385,75 @@ export function AnswerCard({
           />
         </ToolCallGroup>
       </div>
+
+      {/* 6. Copy, share, print */}
+      <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4 print:hidden">
+        <button
+          type="button"
+          onClick={() => void handleCopyAnswer()}
+          aria-label={copied ? t.copied : t.copyAnswer}
+          className={cn(
+            "inline-flex min-h-[40px] items-center gap-1.5 rounded-[var(--radius-control)] border border-border bg-background px-3 text-[13px] font-medium text-foreground",
+            "transition-colors hover:bg-muted active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          )}
+        >
+          {copied ? (
+            <Check className="h-3.5 w-3.5 text-status-verified" aria-hidden="true" />
+          ) : (
+            <Copy className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+          )}
+          <span>{copied ? t.copied : t.copyAnswer}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => void handleShare()}
+          className={cn(
+            "inline-flex min-h-[40px] items-center gap-1.5 rounded-[var(--radius-control)] border border-border bg-background px-3 text-[13px] font-medium text-foreground",
+            "transition-colors hover:bg-muted active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          )}
+        >
+          <Share2 className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+          <span>{t.share}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={handlePrint}
+          className={cn(
+            "inline-flex min-h-[40px] items-center gap-1.5 rounded-[var(--radius-control)] border border-border bg-background px-3 text-[13px] font-medium text-foreground",
+            "transition-colors hover:bg-muted active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          )}
+        >
+          <Printer className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+          <span>{t.print}</span>
+        </button>
+      </div>
+
+      {/* 7. Follow-up chips */}
+      {response.follow_ups.length > 0 && (
+        <div className="print:hidden">
+          <span className="mb-2 block text-[12px] font-semibold uppercase tracking-wider text-muted-foreground">
+            {t.followUpsTitle}
+          </span>
+          <div className="flex flex-wrap gap-2">
+            {response.follow_ups.map((item) => (
+              <button
+                key={item}
+                type="button"
+                onClick={() => onFollowUpClick(item)}
+                className={cn(
+                  "inline-flex min-h-[44px] items-center rounded-[var(--radius-control)] border border-border bg-background px-3.5 py-2 text-left text-[13px] font-medium text-foreground",
+                  "transition-colors hover:border-brand-border hover:bg-brand-muted/35 active:scale-[0.98]",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                )}
+              >
+                {item}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </motion.article>
   );
 }

@@ -15,6 +15,7 @@ import type {
 } from "@/types/api";
 
 const USE_MOCK = import.meta.env.VITE_USE_MOCK === "true";
+const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
 
 export class RateLimitError extends Error {
   public readonly remainingQuota: number;
@@ -57,7 +58,7 @@ export async function queryCivic(question: string, lang: LangCode): Promise<Quer
     return getMockQueryResponse(question, lang);
   }
 
-  const res = await fetch("/api/query", {
+  const res = await fetch(`${API_BASE}/api/query`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ query: question, lang }),
@@ -88,7 +89,7 @@ export async function loginAdmin(email: string, password: string): Promise<Login
     throw new ApiError("Invalid email or password.", 401);
   }
 
-  const res = await fetch("/api/auth/login", {
+  const res = await fetch(`${API_BASE}/api/auth/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email, password }),
@@ -108,7 +109,7 @@ export async function fetchAdminDocuments(token: string): Promise<AdminDocument[
     return [...MOCK_ADMIN_DOCUMENTS];
   }
 
-  const res = await fetch("/api/admin/documents", {
+  const res = await fetch(`${API_BASE}/api/admin/documents`, {
     headers: { Authorization: `Bearer ${token}` },
   });
 
@@ -127,12 +128,15 @@ export async function uploadAdminDocument(
   if (USE_MOCK) {
     await delay(800);
     return {
-      id: `doc-mock-${Date.now()}`,
+      id: Date.now(),
       title: payload.title,
       effective_date: payload.effective_date,
       status: "active",
       amendment_relation: payload.relation_type,
-      supersedes_id: payload.relation_type !== "none" ? (payload.target_doc_id ?? null) : null,
+      supersedes_id:
+        payload.relation_type !== "none" && payload.target_doc_id != null
+          ? Number(payload.target_doc_id)
+          : null,
       clause_count: Math.max(4, Math.floor(Math.random() * 14) + 6),
     };
   }
@@ -142,11 +146,11 @@ export async function uploadAdminDocument(
   form.append("title", payload.title);
   form.append("effective_date", payload.effective_date);
   form.append("relation_type", payload.relation_type);
-  if (payload.relation_type !== "none" && payload.target_doc_id) {
-    form.append("target_doc_id", payload.target_doc_id);
+  if (payload.relation_type !== "none" && payload.target_doc_id != null && payload.target_doc_id !== "") {
+    form.append("target_doc_id", String(payload.target_doc_id));
   }
 
-  const res = await fetch("/api/admin/documents", {
+  const res = await fetch(`${API_BASE}/api/admin/documents`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}` },
     body: form,
@@ -166,7 +170,7 @@ export async function fetchEvalMetrics(): Promise<EvalMetrics> {
     return MOCK_EVAL_METRICS;
   }
 
-  const res = await fetch("/api/eval");
+  const res = await fetch(`${API_BASE}/api/eval`);
   if (!res.ok) {
     const detail = await parseErrorDetail(res, "Failed to load benchmark metrics.");
     throw new ApiError(detail, res.status);
@@ -180,7 +184,7 @@ export async function fetchHealth(): Promise<HealthStatus> {
     return MOCK_HEALTH_STATUS;
   }
 
-  const res = await fetch("/api/health");
+  const res = await fetch(`${API_BASE}/api/health`);
   if (!res.ok) {
     const detail = await parseErrorDetail(res, "Health check failed.");
     throw new ApiError(detail, res.status);

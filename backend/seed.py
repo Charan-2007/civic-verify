@@ -218,18 +218,8 @@ def seed() -> None:
             else:
                 logger.info("Amendment edge already exists: Doc %s -> Doc %s", doc3.id, doc1.id)
 
-        # 4. Seed 50-question evaluation run (idempotent)
-        if db.query(EvalRun).count() == 0:
-            eval_run = EvalRun(
-                top3_retrieval=94.0,
-                claim_faithfulness=98.0,
-                exact_quote_match=96.0,
-                total_questions=50,
-            )
-            db.add(eval_run)
-            logger.info("Created sample 50-question eval_runs record.")
-        else:
-            logger.info("eval_runs record already exists.")
+        # 4. Do NOT seed fake eval scores — Proof page shows "Not yet measured" until backend/eval.py runs.
+        logger.info("Skipping fake eval_runs seed (run backend/eval.py for real benchmark scores).")
 
         db.commit()
 
