@@ -643,8 +643,8 @@ async def synthesize_speech(request: Request):
             headers={"Cache-Control": "public, max-age=3600"},
         )
     except Exception as exc:
-        logger.warning("TTS synthesis failed (%s): %s", voice, exc)
+        logger.error("TTS synthesis failed (lang=%s voice=%s type=%s): %s", lang, voice, type(exc).__name__, exc)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Neural TTS temporarily unavailable; use browser speech fallback.",
+            detail=f"Neural TTS unavailable ({type(exc).__name__}); use browser speech fallback.",
         )

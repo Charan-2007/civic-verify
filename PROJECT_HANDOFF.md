@@ -165,6 +165,11 @@ cd "d:\Civic Verify\frontend"; npm run test:e2e                         # Playwr
 ---
 
 ## 7. Changelog (Reverse Chronological)
+- **2026-12-31 (`v1.2.4` — Pin `edge-tts>=7.3.1` & TTS Error Logging on `main`):**
+  - Pinned `edge-tts>=7.3.1` in `backend/requirements.txt` to avoid Microsoft's HTTP 403 handshake rejection on older versions.
+  - Upgraded `POST /api/tts` error logging in `backend/app/main.py` to log `lang`, `voice`, exception type, and message cleanly for Render log debugging.
+  - Note for Render debugging: inspect Render logs for `Gemini generation failed` (`429 RESOURCE_EXHAUSTED` Free Tier 15 RPM limit, `503 UNAVAILABLE` demand spike, or invalid `GEMINI_API_KEY`).
+  - Bumped `frontend/package.json` to **`"version": "1.2.4"`**.
 - **2026-12-31 (`v1.2.3` — Your Session Stats on ProofView on `main`):**
   - Added `frontend/src/lib/userStats.ts` (`cv-user-stats` in `localStorage`) and wired `recordUserQueryStat()` in `CitizenView.tsx` to track total asked, verified/amended/refused breakdown, total citations, average response time (ms), and `live` vs `offline` mode counts.
   - Added localized **Your Session Stats** card section (`EN`, `TE`, `HI`, `TA`, `KN`) with empty state and **Reset** button directly on `ProofView.tsx` alongside the fixed 50-question benchmark.
