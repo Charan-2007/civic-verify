@@ -165,6 +165,10 @@ cd "d:\Civic Verify\frontend"; npm run test:e2e                         # Playwr
 ---
 
 ## 7. Changelog (Reverse Chronological)
+- **2026-12-31 (`v1.2.6` — Zero-Lag Frame-Synced HoldClearButton Fill on `main`):**
+  - Removed the competing `transition-[width] duration-75 ease-linear` from `HoldClearButton.tsx` so the solid red fill (`width: ${pct}%`) stays 1:1 with the displayed percentage on every `requestAnimationFrame` tick and resets immediately on release.
+  - Added a `clip-path`-masked white text/icon overlay clipped to the exact filled width so the label stays razor-sharp across both uncovered and filled portions of the button while keeping dimensions constant.
+  - Bumped `frontend/package.json` to **`"version": "1.2.6"`**.
 - **2026-12-31 (`v1.2.5` — Localized Top-Row TTS Button & Solid Red Hold Fill on `main`):**
   - Localized TTS labels (`Listen` / `Loading…` / `Stop`) across `EN`, `TE`, `HI`, `TA`, and `KN` in `AnswerCard.tsx` and surfaced the Speaker button right inside the top status badge row.
   - Upgraded `HoldClearButton.tsx` to a clearly visible solid red left-to-right progress fill (`bg-red-600/85` with crisp white text past 35%), keeping dimensions constant.
