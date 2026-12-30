@@ -165,6 +165,9 @@ cd "d:\Civic Verify\frontend"; npm run test:e2e                         # Playwr
 ---
 
 ## 7. Changelog (Reverse Chronological)
+- **2026-12-30 (Speech-to-Text Mic Button & psycopg2 URL Normalization on `main`):**
+  - Added browser-native Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition`) **Mic button** inside `CitizenView.tsx` composer mapped to `en-IN`, `te-IN`, `hi-IN`, `ta-IN`, `kn-IN` with listening pulse state, transcript insertion (no auto-submit), cleanup on unmount, and inline notices for unsupported browsers or denied mic permissions (no `window.alert`).
+  - Normalized both `postgres://` and `postgresql://` to `postgresql+psycopg2://` in `backend/app/config.py` so plain Render Postgres URLs work out of the box with SQLAlchemy.
 - **2026-12-30 (Render & Vercel Deployment Config on `main`):**
   - Added `render.yaml` (`rootDir: backend`, `python seed.py && uvicorn app.main:app --host 0.0.0.0 --port $PORT`, `/api/health` check, auto-generated `JWT_SECRET`, optional `DATABASE_URL`/`REDIS_URL`).
   - Added `frontend/vercel.json` SPA fallback rewrite (`/(.*) -> /index.html`).

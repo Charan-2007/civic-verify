@@ -12,6 +12,8 @@ import {
   FileText,
   History,
   Landmark,
+  Mic,
+  MicOff,
   ReceiptText,
   RefreshCw,
   Trash2,
@@ -51,6 +53,13 @@ interface RecentQueryItem {
 }
 
 const LANGUAGES: LangCode[] = ["EN", "TE", "HI", "TA", "KN"];
+const SPEECH_LANG_MAP: Record<LangCode, string> = {
+  EN: "en-IN",
+  TE: "te-IN",
+  HI: "hi-IN",
+  TA: "ta-IN",
+  KN: "kn-IN",
+};
 const RECENT_STORAGE_KEY = "cv-recent-queries";
 const MAX_RECENT = 6;
 const DAILY_LIMIT = 50;
@@ -118,6 +127,9 @@ export function CitizenView({
 }: CitizenViewProps) {
   const [question, setQuestion] = useState("");
   const [loading, setLoading] = useState(false);
+  const [isListening, setIsListening] = useState(false);
+  const [speechNotice, setSpeechNotice] = useState<string | null>(null);
+  const recognitionRef = useRef<{ stop: () => void; abort: () => void } | null>(null);
   const [isSlow, setIsSlow] = useState(false);
   const [response, setResponse] = useState<QueryResponse | null>(null);
   const [responseLang, setResponseLang] = useState<LangCode>(lang);
@@ -287,6 +299,106 @@ export function CitizenView({
     }
   };
 
+  useEffect(() => {
+    return () => {
+      try {
+        recognitionRef.current?.abort();
+      } catch {
+        // Ignore cleanup errors
+      }
+    };
+  }, []);
+
+  const handleToggleVoice = () => {
+    setSpeechNotice(null);
+    if (isListening && recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        setIsListening(false);
+      }
+      return;
+    }
+
+    const win = window as unknown as {
+      SpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        continuous: boolean;
+        maxAlternatives: number;
+        onstart: (() => void) | null;
+        onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+        onerror: ((e: { error?: string }) => void) | null;
+        onend: (() => void) | null;
+        start: () => void;
+        stop: () => void;
+        abort: () => void;
+      };
+      webkitSpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        continuous: boolean;
+        maxAlternatives: number;
+        onstart: (() => void) | null;
+        onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+        onerror: ((e: { error?: string }) => void) | null;
+        onend: (() => void) | null;
+        start: () => void;
+        stop: () => void;
+        abort: () => void;
+      };
+    };
+
+    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setSpeechNotice("Voice input is not supported in this browser. Try Chrome or Edge.");
+      return;
+    }
+
+    try {
+      const rec = new SpeechRec();
+      rec.lang = SPEECH_LANG_MAP[lang];
+      rec.interimResults = false;
+      rec.continuous = false;
+      rec.maxAlternatives = 1;
+
+      rec.onstart = () => {
+        setIsListening(true);
+        setSpeechNotice(null);
+      };
+
+      rec.onresult = (event) => {
+        const transcript = event.results?.[0]?.[0]?.transcript?.trim();
+        if (transcript) {
+          setQuestion((prev) => (prev.trim() ? `${prev.trim()} ${transcript}` : transcript));
+          inputRef.current?.focus();
+        }
+      };
+
+      rec.onerror = (event) => {
+        const code = event?.error;
+        if (code === "not-allowed" || code === "service-not-allowed") {
+          setSpeechNotice("Microphone permission denied. Allow mic access in your browser settings.");
+        } else if (code === "no-speech") {
+          setSpeechNotice("No speech detected. Tap the mic and try again.");
+        } else if (code !== "aborted") {
+          setSpeechNotice("Could not capture voice input. Please try again.");
+        }
+        setIsListening(false);
+      };
+
+      rec.onend = () => {
+        setIsListening(false);
+      };
+
+      recognitionRef.current = rec;
+      rec.start();
+    } catch {
+      setIsListening(false);
+      setSpeechNotice("Could not start voice input. Please try again.");
+    }
+  };
+
   const handleClear = () => {
     setQuestion("");
     setError(null);
@@ -360,6 +472,29 @@ export function CitizenView({
           />
 
           <div className="flex shrink-0 items-center gap-1 pb-0.5">
+            <button
+              type="button"
+              onClick={handleToggleVoice}
+              disabled={loading}
+              aria-pressed={isListening}
+              aria-label={isListening ? "Stop voice input" : `Voice input (${SPEECH_LANG_MAP[lang]})`}
+              title={isListening ? "Listening... click to stop" : `Speak in ${SPEECH_LANG_MAP[lang]}`}
+              className={cn(
+                "inline-flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)]",
+                "transition-colors duration-150 active:scale-[0.96]",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                isListening
+                  ? "border border-status-superseded-border bg-status-superseded-bg text-status-superseded animate-pulse"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
+              )}
+            >
+              {isListening ? (
+                <MicOff className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Mic className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
+
             {question.length > 0 && (
               <button
                 type="button"
@@ -396,6 +531,35 @@ export function CitizenView({
         </div>
 
         {/* Composer footer: native-script language switcher + shortcut hint + quota meter */}
+        {(isListening || speechNotice) && (
+          <div
+            role="status"
+            aria-live="polite"
+            className={cn(
+              "flex items-center justify-between gap-2 border-t border-border/70 px-3.5 py-2 text-[12px]",
+              isListening
+                ? "bg-status-superseded-bg/60 text-status-superseded"
+                : "bg-muted/50 text-muted-foreground",
+            )}
+          >
+            <span>
+              {isListening
+                ? `Listening (${SPEECH_LANG_MAP[lang]})… speak clearly, then tap the mic to stop.`
+                : speechNotice}
+            </span>
+            {speechNotice && !isListening && (
+              <button
+                type="button"
+                onClick={() => setSpeechNotice(null)}
+                aria-label="Dismiss voice notice"
+                className="rounded p-0.5 text-muted-foreground transition-colors hover:text-foreground"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-border/80 bg-muted/30 px-3 py-2">
           <nav
             aria-label="Language"
