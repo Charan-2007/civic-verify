@@ -78,12 +78,30 @@ class DocumentUploadResponse(DocumentListItem):
     message: str
 
 
+class EvalCaseOut(BaseModel):
+    id: str
+    category: str
+    lang: str
+    question: str
+    expected_status: str
+    actual_status: str
+    quote_verified: bool
+    passed: bool
+    note: str = ""
+
+
 class EvalResponse(BaseModel):
-    top3_retrieval: float
-    claim_faithfulness: float
-    exact_quote_match: float
-    total_questions: int
-    updated_at: datetime
+    measured: bool = False
+    top3_retrieval: float | None = None
+    claim_faithfulness: float | None = None
+    exact_quote_match: float | None = None
+    correct_refusals: float | None = None
+    total_questions: int = 0
+    passed_count: int | None = None
+    model: str | None = None
+    mode: str | None = None
+    updated_at: datetime | None = None
+    results: list[EvalCaseOut] | None = None
 
 
 class HealthResponse(BaseModel):

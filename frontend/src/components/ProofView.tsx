@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import {
   AlertCircle,
@@ -6,118 +6,67 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   FileSearch,
-  GitBranch,
-  HelpCircle,
+  Info,
   Quote,
+  ShieldBan,
   ShieldCheck,
+  XCircle,
 } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { fetchEvalMetrics } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import type { EvalMetrics, QueryStatus } from "@/types/api";
+import type { EvalCaseItem, EvalMetrics } from "@/types/api";
 
 interface ProofViewProps {
   onNavigateAsk: () => void;
 }
 
-interface SampleBenchmarkCase {
-  id: string;
-  query: string;
-  domain: string;
-  expectedStatus: QueryStatus;
-  quoteVerified: string;
-  passed: boolean;
-}
+type ResultFilter = "all" | "passed" | "failed";
+type CategoryFilter =
+  | "all"
+  | "answerable"
+  | "cross_language"
+  | "amendment"
+  | "no_evidence"
+  | "fake_citation";
 
-const PILLARS = [
+const METHOD_STEPS = [
   {
-    title: "Amendment-aware retrieval",
-    description:
-      "Every search traverses active and superseded circular edges so revised rates (e.g., 2026 Property Tax Circular) are prioritized over older 2025 clauses.",
-    icon: GitBranch,
+    title: "Find clause",
+    detail: "Hybrid keyword + vector search over active circulars.",
+    icon: FileSearch,
   },
   {
-    title: "Deterministic substring quote check",
-    description:
-      "Displayed verbatim quotes must exist character-for-character inside the indexed PDF clause text. Any paraphrased or drifted quote is dropped before rendering.",
+    title: "Check amendments",
+    detail: "Pairs amending circulars with superseded targets and skips future-dated rules.",
+    icon: AlertTriangle,
+  },
+  {
+    title: "Match quote",
+    detail: "Verifies exact substring quotes AND numeric/keyword claim grounding.",
     icon: Quote,
   },
   {
-    title: "Strict refusal on missing evidence",
-    description:
-      "Out-of-scope questions (weather, passport renewal, unindexed rules) return Insufficient Evidence instead of guessing from pretraining knowledge.",
+    title: "Answer or refuse",
+    detail: "Drops unsupported claims; refuses if the primary claim fails.",
     icon: ShieldCheck,
   },
 ] as const;
 
-const SAMPLE_CASES: SampleBenchmarkCase[] = [
-  {
-    id: "Q-04",
-    query: "What is the residential borewell permit fee and deposit?",
-    domain: "Water & Borewell",
-    expectedStatus: "verified",
-    quoteVerified: "Exact match (p.1)",
-    passed: true,
-  },
-  {
-    id: "Q-11",
-    query: "What is the current property tax early-bird rebate for 2026?",
-    domain: "Property Tax",
-    expectedStatus: "amended",
-    quoteVerified: "2026 + 2025 pair",
-    passed: true,
-  },
-  {
-    id: "Q-19",
-    query: "When is rainwater harvesting mandatory for new buildings?",
-    domain: "Water & Borewell",
-    expectedStatus: "verified",
-    quoteVerified: "Exact match (p.2)",
-    passed: true,
-  },
-  {
-    id: "Q-27",
-    query: "Did the late payment penalty drop from 2% to 1.5% per month?",
-    domain: "Property Tax",
-    expectedStatus: "amended",
-    quoteVerified: "Exact match (p.1)",
-    passed: true,
-  },
-  {
-    id: "Q-43",
-    query: "How do I renew my international passport or check weather?",
-    domain: "Out of Scope",
-    expectedStatus: "insufficient_evidence",
-    quoteVerified: "Abstained safely",
-    passed: true,
-  },
-];
-
-const STATUS_STYLE: Record<
-  QueryStatus,
-  { label: string; icon: typeof CheckCircle2; className: string }
-> = {
-  verified: {
-    label: "Verified",
-    icon: CheckCircle2,
-    className:
-      "border-status-verified-border bg-status-verified-bg text-status-verified",
-  },
-  amended: {
-    label: "Amended",
-    icon: AlertTriangle,
-    className:
-      "border-status-amended-border bg-status-amended-bg text-status-amended",
-  },
-  insufficient_evidence: {
-    label: "Insufficient Evidence",
-    icon: HelpCircle,
-    className:
-      "border-status-refused-border bg-status-refused-bg text-status-refused",
-  },
+const CATEGORY_LABELS: Record<CategoryFilter, string> = {
+  all: "All",
+  answerable: "Answerable",
+  cross_language: "Cross-language",
+  amendment: "Amendment",
+  no_evidence: "No evidence",
+  fake_citation: "Fake citation",
 };
 
-function formatUpdatedAt(iso: string): string {
+function formatUpdatedAt(iso: string | null): string {
+  if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleString("en-GB", {
@@ -133,6 +82,9 @@ export function ProofView({ onNavigateAsk }: ProofViewProps) {
   const [metrics, setMetrics] = useState<EvalMetrics | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [resultFilter, setResultFilter] = useState<ResultFilter>("all");
+  const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all");
+  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -157,112 +109,178 @@ export function ProofView({ onNavigateAsk }: ProofViewProps) {
     };
   }, []);
 
-  const cards = metrics
+  const allCases: EvalCaseItem[] = metrics?.results ?? [];
+
+  const filteredCases = useMemo(() => {
+    return allCases.filter((row) => {
+      const matchResult =
+        resultFilter === "all" ||
+        (resultFilter === "passed" && row.passed) ||
+        (resultFilter === "failed" && !row.passed);
+      const matchCat = categoryFilter === "all" || row.category === categoryFilter;
+      return matchResult && matchCat;
+    });
+  }, [allCases, resultFilter, categoryFilter]);
+
+  const isMeasured = Boolean(metrics && metrics.measured !== false && metrics.total_questions > 0);
+
+  const cards = isMeasured && metrics
     ? [
         {
           label: "Top-3 Retrieval",
           value: metrics.top3_retrieval,
-          note: "Correct source clause retrieved in the top 3 matches.",
+          note: "Expected source circular retrieved inside top 3 matches.",
           icon: FileSearch,
         },
         {
           label: "Claim Faithfulness",
           value: metrics.claim_faithfulness,
-          note: "Generated statements directly supported by cited text.",
+          note: "Verified claims grounded by exact quotes & fake claims rejected.",
           icon: CheckCircle2,
         },
         {
           label: "Exact Quote Match",
           value: metrics.exact_quote_match,
-          note: "Displayed quotes verified as exact substrings of the PDF.",
+          note: "Quotes verified character-for-character inside the PDF clause.",
           icon: Quote,
+        },
+        {
+          label: "Correct Refusals",
+          value: metrics.correct_refusals ?? null,
+          note: "Out-of-scope questions safely refused with no fabricated citations.",
+          icon: ShieldBan,
         },
       ]
     : [];
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-3 py-6 sm:px-6 sm:py-9">
-      {/* Top back link + CTA */}
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 sm:px-6 sm:py-9">
+      {/* Top heading + CTA */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-1">
           <button
             type="button"
             onClick={onNavigateAsk}
-            className={cn(
-              "inline-flex w-fit items-center gap-1 rounded-md text-xs font-medium text-muted-foreground",
-              "transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            )}
+            className="inline-flex w-fit items-center gap-1 rounded-[var(--radius-control)] text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Back to Ask</span>
           </button>
-          <h1 className="text-lg font-semibold tracking-tight text-foreground sm:text-xl">
+          <h1 className="text-[22px] font-semibold tracking-tight text-foreground sm:text-[28px]">
             Verification Benchmark
           </h1>
-          <p className="text-sm text-muted-foreground">
-            Accuracy across active circulars, amendments, and refusals.
+          <p className="text-[15px] text-muted-foreground">
+            Real scores measured by <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[13px]">backend/eval.py</code> — including failures.
           </p>
         </div>
 
         <button
           type="button"
           onClick={onNavigateAsk}
-          className={cn(
-            "inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-medium text-primary-foreground",
-            "transition-transform duration-150 hover:opacity-90 active:scale-[0.98]",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          )}
+          className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-[var(--radius-control)] bg-primary px-4 text-[13px] font-semibold text-primary-foreground transition-colors hover:bg-brand-hover active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span>Try Live Query</span>
-          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
 
       {error && (
         <div
           role="alert"
-          className="flex items-center gap-2 rounded-xl border border-status-superseded-border bg-status-superseded-bg p-4 text-xs text-status-superseded"
+          className="flex items-center gap-2 rounded-[var(--radius-card)] border border-status-superseded-border bg-status-superseded-bg p-4 text-[13px] text-status-superseded"
         >
           <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{error}</span>
         </div>
       )}
 
-      {/* 3 KPI Cards with thin progress bars */}
       {loading ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3" aria-hidden="true">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="rounded-xl border border-border bg-card p-5">
-              <div className="cv-skeleton h-4 w-28 rounded bg-muted" />
-              <div className="cv-skeleton mt-4 h-9 w-24 rounded bg-muted" />
-              <div className="cv-skeleton mt-3 h-1.5 w-full rounded-full bg-muted" />
-              <div className="cv-skeleton mt-3 h-3 w-full rounded bg-muted/70" />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="rounded-[var(--radius-card)] border border-border bg-card p-5">
+              <Skeleton className="h-4 w-28" />
+              <Skeleton className="mt-4 h-8 w-20" />
+              <Skeleton className="mt-3 h-1.5 w-full" />
+              <Skeleton className="mt-3 h-3 w-full" />
             </div>
           ))}
         </div>
+      ) : !isMeasured ? (
+        <section
+          aria-label="Not yet measured"
+          className="flex flex-col items-start gap-3 rounded-[var(--radius-card)] border border-border bg-card p-6"
+        >
+          <div className="flex items-center gap-2 text-[17px] font-semibold text-foreground">
+            <Info className="h-5 w-5 text-brand" aria-hidden="true" />
+            <span>Not yet measured</span>
+          </div>
+          <p className="max-w-2xl text-[15px] text-muted-foreground">
+            No real evaluation run has been saved yet. Hard-coded scores have been removed. Run{" "}
+            <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[13px] text-foreground">
+              python backend/eval.py
+            </code>{" "}
+            to generate verified results.
+          </p>
+        </section>
       ) : (
         metrics && (
           <>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            {/* Metadata strip */}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[var(--radius-card)] border border-border bg-card px-4 py-3 text-[13px]">
+              <span>
+                <strong className="font-medium text-foreground">Run date:</strong>{" "}
+                <span className="tabular-nums text-muted-foreground">
+                  {formatUpdatedAt(metrics.updated_at)}
+                </span>
+              </span>
+              <span>
+                <strong className="font-medium text-foreground">Questions:</strong>{" "}
+                <span className="tabular-nums text-muted-foreground">
+                  {metrics.total_questions}
+                  {metrics.passed_count != null ? ` (${metrics.passed_count} passed)` : ""}
+                </span>
+              </span>
+              {metrics.model && (
+                <span>
+                  <strong className="font-medium text-foreground">Model:</strong>{" "}
+                  <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[12px] text-foreground">
+                    {metrics.model}
+                  </code>
+                </span>
+              )}
+              {metrics.mode && (
+                <span
+                  className={cn(
+                    "inline-flex items-center rounded-full border px-2 py-0.5 text-[12px] font-medium capitalize",
+                    metrics.mode === "live"
+                      ? "border-status-verified-border bg-status-verified-bg text-status-verified"
+                      : "border-status-amended-border bg-status-amended-bg text-status-amended",
+                  )}
+                >
+                  {metrics.mode} mode
+                </span>
+              )}
+            </div>
+
+            {/* 4 KPI cards */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {cards.map((card, i) => {
                 const Icon = card.icon;
-                const clamped = Math.max(0, Math.min(100, card.value)) / 100;
+                const hasVal = typeof card.value === "number";
+                const clamped = hasVal ? Math.max(0, Math.min(100, card.value!)) / 100 : 0;
                 return (
                   <div
                     key={card.label}
-                    className="flex flex-col justify-between rounded-xl border border-border bg-card p-5"
+                    className="flex flex-col justify-between rounded-[var(--radius-card)] border border-border bg-card p-5"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-muted-foreground">
+                      <span className="text-[13px] font-medium text-muted-foreground">
                         {card.label}
                       </span>
-                      <Icon
-                        className="h-4 w-4 shrink-0 text-status-verified"
-                        aria-hidden="true"
-                      />
+                      <Icon className="h-4 w-4 shrink-0 text-brand" aria-hidden="true" />
                     </div>
-                    <div className="mt-3 text-3xl font-semibold tracking-tight tabular-nums text-foreground">
-                      {card.value.toFixed(1)}%
+                    <div className="mt-3 text-[32px] font-semibold leading-none tracking-tight tabular-nums text-foreground">
+                      {hasVal ? `${card.value!.toFixed(1)}%` : "Not measured"}
                     </div>
                     <div
                       className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-muted"
@@ -271,16 +289,12 @@ export function ProofView({ onNavigateAsk }: ProofViewProps) {
                       <motion.div
                         initial={{ scaleX: 0 }}
                         animate={{ scaleX: clamped }}
-                        transition={{
-                          duration: 0.45,
-                          delay: i * 0.06,
-                          ease: [0.23, 1, 0.32, 1],
-                        }}
+                        transition={{ duration: 0.4, delay: i * 0.05, ease: [0.23, 1, 0.32, 1] }}
                         style={{ transformOrigin: "left" }}
-                        className="h-full w-full rounded-full bg-status-verified"
+                        className="h-full w-full rounded-full bg-brand"
                       />
                     </div>
-                    <p className="mt-2.5 text-xs leading-relaxed text-muted-foreground">
+                    <p className="mt-2.5 text-[12px] leading-relaxed text-muted-foreground">
                       {card.note}
                     </p>
                   </div>
@@ -288,114 +302,213 @@ export function ProofView({ onNavigateAsk }: ProofViewProps) {
               })}
             </div>
 
-            {/* Methodology & Trust Breakdown */}
-            <section className="rounded-xl border border-border bg-card">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3 sm:px-5">
-                <h2 className="text-sm font-semibold text-foreground">
-                  Methodology &amp; Trust Breakdown
-                </h2>
-                <span className="text-[11px] tabular-nums text-muted-foreground">
-                  Evaluated on {metrics.total_questions} questions · {formatUpdatedAt(metrics.updated_at)}
-                </span>
-              </div>
-
-              <div className="divide-y divide-border">
-                {PILLARS.map((pillar) => {
-                  const Icon = pillar.icon;
+            {/* 4-step Method diagram */}
+            <section className="rounded-[var(--radius-card)] border border-border bg-card p-4 sm:p-5">
+              <h2 className="mb-3.5 text-[15px] font-semibold text-foreground">
+                Verification Method
+              </h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {METHOD_STEPS.map((step, idx) => {
+                  const Icon = step.icon;
                   return (
                     <div
-                      key={pillar.title}
-                      className="flex items-start gap-3.5 px-4 py-3.5 sm:px-5"
+                      key={step.title}
+                      className="flex flex-col gap-2 rounded-[var(--radius-control)] border border-border bg-muted/35 p-3.5"
                     >
-                      <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-muted/50 text-status-verified">
-                        <Icon className="h-4 w-4" aria-hidden="true" />
-                      </span>
-                      <div className="min-w-0">
-                        <h3 className="text-xs font-semibold text-foreground sm:text-sm">
-                          {pillar.title}
-                        </h3>
-                        <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                          {pillar.description}
-                        </p>
+                      <div className="flex items-center justify-between">
+                        <span className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--radius-control)] border border-brand-border bg-brand-muted text-brand">
+                          <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                        </span>
+                        <span className="text-[12px] font-semibold tabular-nums text-muted-foreground">
+                          Step {idx + 1}
+                        </span>
                       </div>
+                      <h3 className="text-[13px] font-semibold text-foreground">{step.title}</h3>
+                      <p className="text-[12px] leading-relaxed text-muted-foreground">
+                        {step.detail}
+                      </p>
                     </div>
                   );
                 })}
               </div>
             </section>
 
-            {/* Sample benchmark test-case table */}
-            <section className="overflow-hidden rounded-xl border border-border bg-card">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3 sm:px-5">
-                <div>
-                  <h2 className="text-sm font-semibold text-foreground">
-                    Sample Evaluation Cases
-                  </h2>
-                  <p className="text-[11px] text-muted-foreground">
-                    Seeded sample breakdown illustrating how the {metrics.total_questions}-question score is audited.
-                  </p>
-                </div>
-                <span className="rounded-md border border-border bg-muted/60 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-                  Sample Data
-                </span>
-              </div>
+            {/* Filterable & expandable test case table */}
+            {allCases.length > 0 && (
+              <section className="overflow-hidden rounded-[var(--radius-card)] border border-border bg-card">
+                <div className="flex flex-col gap-3 border-b border-border px-4 py-3.5 sm:px-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-[15px] font-semibold text-foreground">
+                        Per-Question Audit Results
+                      </h2>
+                      <p className="text-[12px] text-muted-foreground">
+                        Showing {filteredCases.length} of {allCases.length} evaluated cases. Click any row to inspect expected vs actual.
+                      </p>
+                    </div>
 
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[640px] border-collapse text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-border bg-muted/40 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                      <th className="px-4 py-2.5 sm:px-5">Case</th>
-                      <th className="px-4 py-2.5">Query</th>
-                      <th className="px-4 py-2.5">Expected</th>
-                      <th className="px-4 py-2.5">Quote Audit</th>
-                      <th className="px-4 py-2.5 text-right sm:px-5">Result</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {SAMPLE_CASES.map((row) => {
-                      const st = STATUS_STYLE[row.expectedStatus];
-                      const StIcon = st.icon;
+                    <div
+                      role="group"
+                      aria-label="Filter by outcome"
+                      className="inline-flex rounded-[var(--radius-control)] border border-border bg-muted/60 p-0.5"
+                    >
+                      {(["all", "passed", "failed"] as ResultFilter[]).map((key) => {
+                        const active = resultFilter === key;
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => setResultFilter(key)}
+                            className={cn(
+                              "min-h-[32px] rounded-[calc(var(--radius-control)-2px)] px-2.5 text-[12px] font-medium capitalize transition-colors",
+                              active
+                                ? "bg-card text-foreground"
+                                : "text-muted-foreground hover:text-foreground",
+                            )}
+                          >
+                            {key}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by category">
+                    {(Object.keys(CATEGORY_LABELS) as CategoryFilter[]).map((cat) => {
+                      const active = categoryFilter === cat;
                       return (
-                        <tr
-                          key={row.id}
-                          className="transition-colors hover:bg-muted/25"
+                        <button
+                          key={cat}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setCategoryFilter(cat)}
+                          className={cn(
+                            "min-h-[32px] rounded-full border px-3 text-[12px] font-medium transition-colors",
+                            active
+                              ? "border-brand-border bg-brand-muted text-brand"
+                              : "border-border bg-background text-muted-foreground hover:text-foreground",
+                          )}
                         >
-                          <td className="px-4 py-3 font-mono text-[11px] text-muted-foreground sm:px-5">
-                            {row.id}
-                          </td>
-                          <td className="px-4 py-3">
-                            <div className="font-medium text-foreground">
-                              {row.query}
-                            </div>
-                            <div className="mt-0.5 text-[11px] text-muted-foreground">
-                              {row.domain}
-                            </div>
-                          </td>
-                          <td className="px-4 py-3">
-                            <span
-                              className={cn(
-                                "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium",
-                                st.className,
-                              )}
-                            >
-                              <StIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
-                              {st.label}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3 text-muted-foreground">
-                            {row.quoteVerified}
-                          </td>
-                          <td className="px-4 py-3 text-right sm:px-5">
-                            <span className="inline-flex items-center gap-1 rounded-md border border-status-verified-border bg-status-verified-bg px-2 py-0.5 text-[11px] font-semibold text-status-verified">
-                              {row.passed ? "Pass" : "Fail"}
-                            </span>
-                          </td>
-                        </tr>
+                          {CATEGORY_LABELS[cat]}
+                        </button>
                       );
                     })}
-                  </tbody>
-                </table>
-              </div>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[660px] border-collapse text-left text-[13px]">
+                    <thead>
+                      <tr className="border-b border-border bg-muted/40 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        <th className="px-4 py-2.5 sm:px-5">Case</th>
+                        <th className="px-4 py-2.5">Question / Claim</th>
+                        <th className="px-4 py-2.5">Category</th>
+                        <th className="px-4 py-2.5">Lang</th>
+                        <th className="px-4 py-2.5 text-right sm:px-5">Result</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {filteredCases.map((row) => {
+                        const open = expandedId === row.id;
+                        return (
+                          <Fragment key={row.id}>
+                            <tr
+                              onClick={() => setExpandedId(open ? null : row.id)}
+                              className="cursor-pointer transition-colors hover:bg-muted/30"
+                            >
+                              <td className="px-4 py-3 font-mono text-[12px] text-muted-foreground sm:px-5">
+                                {row.id}
+                              </td>
+                              <td className="px-4 py-3 font-medium text-foreground">
+                                {row.question}
+                              </td>
+                              <td className="px-4 py-3 capitalize text-muted-foreground">
+                                {row.category.replace("_", " ")}
+                              </td>
+                              <td className="px-4 py-3 text-muted-foreground">{row.lang}</td>
+                              <td className="px-4 py-3 text-right sm:px-5">
+                                <span className="inline-flex items-center gap-1.5">
+                                  <span
+                                    className={cn(
+                                      "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold",
+                                      row.passed
+                                        ? "border-status-verified-border bg-status-verified-bg text-status-verified"
+                                        : "border-status-superseded-border bg-status-superseded-bg text-status-superseded",
+                                    )}
+                                  >
+                                    {row.passed ? (
+                                      <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                                    ) : (
+                                      <XCircle className="h-3 w-3" aria-hidden="true" />
+                                    )}
+                                    {row.passed ? "Pass" : "Fail"}
+                                  </span>
+                                  {open ? (
+                                    <ChevronUp className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                                  ) : (
+                                    <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                                  )}
+                                </span>
+                              </td>
+                            </tr>
+                            {open && (
+                              <tr className="bg-muted/25">
+                                <td colSpan={5} className="px-4 py-3 text-[13px] sm:px-5">
+                                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                                    <div>
+                                      <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                        Expected
+                                      </span>
+                                      <p className="mt-0.5 font-mono text-[12px] text-foreground">
+                                        {row.expected_status}
+                                      </p>
+                                    </div>
+                                    <div>
+                                      <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                        Actual
+                                      </span>
+                                      <p className="mt-0.5 font-mono text-[12px] text-foreground">
+                                        {row.actual_status}
+                                      </p>
+                                    </div>
+                                    <div>
+                                      <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                        Note
+                                      </span>
+                                      <p className="mt-0.5 text-[12px] text-muted-foreground">
+                                        {row.note || "—"}
+                                      </p>
+                                    </div>
+                                  </div>
+                                </td>
+                              </tr>
+                            )}
+                          </Fragment>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            )}
+
+            {/* Known limitations */}
+            <section className="rounded-[var(--radius-card)] border border-border bg-card p-4 sm:p-5">
+              <h2 className="mb-2 text-[15px] font-semibold text-foreground">
+                Known Limitations
+              </h2>
+              <ul className="list-disc space-y-1.5 pl-5 text-[13px] leading-relaxed text-muted-foreground">
+                <li>
+                  In offline mode (without <code className="rounded bg-muted px-1 py-0.5 font-mono text-[12px]">GEMINI_API_KEY</code>), cross-language native-script queries (Telugu, Hindi, Tamil, Kannada) cannot match English circular text via keywords alone.
+                </li>
+                <li>
+                  Local ChromaDB vector indexing requires Python 3.13 (currently blocked on Python 3.15.2 due to <code className="rounded bg-muted px-1 py-0.5 font-mono text-[12px]">onnxruntime</code> wheel availability).
+                </li>
+                <li>
+                  The 3 preloaded circulars are synthetic demo documents, not official municipal gazette notifications.
+                </li>
+              </ul>
             </section>
           </>
         )

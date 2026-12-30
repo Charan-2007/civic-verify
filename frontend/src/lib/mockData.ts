@@ -172,11 +172,14 @@ export const MOCK_ADMIN_DOCUMENTS: AdminDocument[] = [
 ];
 
 export const MOCK_EVAL_METRICS: EvalMetrics = {
-  top3_retrieval: 94.0,
-  claim_faithfulness: 98.0,
-  exact_quote_match: 96.0,
-  total_questions: 50,
-  updated_at: "2026-04-12T10:30:00Z",
+  measured: false,
+  top3_retrieval: null,
+  claim_faithfulness: null,
+  exact_quote_match: null,
+  correct_refusals: null,
+  total_questions: 0,
+  updated_at: null,
+  results: [],
 };
 
 export const MOCK_HEALTH_STATUS: HealthStatus = {

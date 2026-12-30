@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { format, isValid, parseISO } from "date-fns";
+import * as Dialog from "@radix-ui/react-dialog";
 import {
   AlertCircle,
   ArrowLeft,
+  ArrowRight,
   Calendar as CalendarIcon,
   CheckCircle2,
   Eye,
   EyeOff,
   FileText,
   FileUp,
+  GitBranch,
   KeyRound,
   Lock,
   LogOut,
@@ -78,9 +81,30 @@ export function AdminView({ onNavigateAsk }: AdminViewProps) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [dragging, setDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [uploadStep, setUploadStep] = useState<number>(-1);
+  const [confirmSupersedeOpen, setConfirmSupersedeOpen] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploadSuccess, setUploadSuccess] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const targetDocument = useMemo(
+    () => documents.find((d) => String(d.id) === targetDocId) ?? null,
+    [documents, targetDocId],
+  );
+
+  const amendmentChains = useMemo(() => {
+    const byId = new Map(documents.map((d) => [d.id, d]));
+    return documents
+      .filter((d) => d.amendment_relation !== "none" && d.supersedes_id != null)
+      .map((d) => ({
+        id: d.id,
+        fromTitle: d.title,
+        fromDate: d.effective_date,
+        relation: d.amendment_relation,
+        targetTitle: byId.get(d.supersedes_id!)?.title ?? `Circular #${d.supersedes_id}`,
+        targetStatus: byId.get(d.supersedes_id!)?.status ?? "superseded",
+      }));
+  }, [documents]);
 
   const loadDocuments = async (activeToken: string) => {
     setDocsLoading(true);
@@ -177,6 +201,48 @@ export function AdminView({ onNavigateAsk }: AdminViewProps) {
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
+  const performUpload = async () => {
+    if (!token || !selectedFile) return;
+
+    setConfirmSupersedeOpen(false);
+    setUploading(true);
+    setUploadStep(0);
+    setUploadError(null);
+    setUploadSuccess(null);
+
+    const stepTimers = [
+      window.setTimeout(() => setUploadStep(1), 220),
+      window.setTimeout(() => setUploadStep(2), 480),
+      window.setTimeout(() => setUploadStep(3), 760),
+    ];
+
+    try {
+      const created = await uploadAdminDocument(token, {
+        file: selectedFile,
+        title: title.trim(),
+        effective_date: effectiveDate,
+        relation_type: relationType,
+        target_doc_id: relationType !== "none" ? targetDocId : undefined,
+      });
+
+      setUploadStep(4);
+      setUploadSuccess(`Indexed "${created.title}" (${created.clause_count} clauses).`);
+      setTitle("");
+      setRelationType("none");
+      setTargetDocId("");
+      handleRemoveFile();
+      await loadDocuments(token);
+    } catch (err) {
+      setUploadError(
+        err instanceof Error ? err.message : "Upload failed. Please try again.",
+      );
+      setUploadStep(-1);
+    } finally {
+      stepTimers.forEach((id) => window.clearTimeout(id));
+      setUploading(false);
+    }
+  };
+
   const handleUpload = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!token) return;
@@ -192,33 +258,11 @@ export function AdminView({ onNavigateAsk }: AdminViewProps) {
       setUploadError("Select the prior circular that this document modifies.");
       return;
     }
-
-    setUploading(true);
-    setUploadError(null);
-    setUploadSuccess(null);
-
-    try {
-      const created = await uploadAdminDocument(token, {
-        file: selectedFile,
-        title: title.trim(),
-        effective_date: effectiveDate,
-        relation_type: relationType,
-        target_doc_id: relationType !== "none" ? targetDocId : undefined,
-      });
-
-      setUploadSuccess(`Indexed "${created.title}" (${created.clause_count} clauses).`);
-      setTitle("");
-      setRelationType("none");
-      setTargetDocId("");
-      handleRemoveFile();
-      await loadDocuments(token);
-    } catch (err) {
-      setUploadError(
-        err instanceof Error ? err.message : "Upload failed. Please try again.",
-      );
-    } finally {
-      setUploading(false);
+    if (relationType === "replaces" || relationType === "repeals") {
+      setConfirmSupersedeOpen(true);
+      return;
     }
+    await performUpload();
   };
 
   if (!token) {
@@ -337,29 +381,31 @@ export function AdminView({ onNavigateAsk }: AdminViewProps) {
             </button>
           </form>
 
-          <div className="mt-4 flex flex-col gap-2 border-t border-border pt-3.5">
-            <button
-              type="button"
-              onClick={handleFillDemo}
-              className={cn(
-                "inline-flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-muted/50 px-3 text-xs font-medium text-foreground",
-                "transition-colors hover:bg-muted active:scale-[0.98]",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              )}
-            >
-              <KeyRound className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-              <span>Fill Demo Credentials</span>
-            </button>
-            <p className="text-center text-[11px] text-muted-foreground">
-              <code className="rounded bg-muted px-1 py-0.5 font-mono text-foreground">
-                admin@civicverify.gov
-              </code>{" "}
-              /{" "}
-              <code className="rounded bg-muted px-1 py-0.5 font-mono text-foreground">
-                admin123
-              </code>
-            </p>
-          </div>
+          {import.meta.env.DEV && (
+            <div className="mt-4 flex flex-col gap-2 border-t border-border pt-3.5">
+              <button
+                type="button"
+                onClick={handleFillDemo}
+                className={cn(
+                  "inline-flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-muted/50 px-3 text-xs font-medium text-foreground",
+                  "transition-colors hover:bg-muted active:scale-[0.98]",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                )}
+              >
+                <KeyRound className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                <span>Fill Demo Credentials</span>
+              </button>
+              <p className="text-center text-[11px] text-muted-foreground">
+                <code className="rounded bg-muted px-1 py-0.5 font-mono text-foreground">
+                  admin@civicverify.gov
+                </code>{" "}
+                /{" "}
+                <code className="rounded bg-muted px-1 py-0.5 font-mono text-foreground">
+                  admin123
+                </code>
+              </p>
+            </div>
+          )}
         </div>
       </div>
     );
@@ -641,6 +687,37 @@ export function AdminView({ onNavigateAsk }: AdminViewProps) {
             )}
           </div>
 
+          {uploadStep >= 0 && (
+            <div
+              aria-label="Upload progress"
+              className="grid grid-cols-2 gap-2 rounded-[var(--radius-control)] border border-border bg-muted/35 p-3 text-[12px] sm:col-span-2 sm:grid-cols-4"
+            >
+              {["Upload", "Read", "Split into clauses", "Index"].map((label, idx) => {
+                const done = uploadStep > idx;
+                const active = uploadStep === idx;
+                return (
+                  <div
+                    key={label}
+                    className={cn(
+                      "flex items-center gap-1.5 font-medium",
+                      done
+                        ? "text-status-verified"
+                        : active
+                          ? "text-brand"
+                          : "text-muted-foreground",
+                    )}
+                  >
+                    <CheckCircle2
+                      className={cn("h-3.5 w-3.5 shrink-0", !done && !active && "opacity-40")}
+                      aria-hidden="true"
+                    />
+                    <span>{label}</span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
           {(uploadError || uploadSuccess) && (
             <div className="sm:col-span-2">
               {uploadError && (
@@ -766,7 +843,56 @@ export function AdminView({ onNavigateAsk }: AdminViewProps) {
           </div>
         )}
 
-        <div className="overflow-x-auto">
+        {/* Mobile card view */}
+        <div className="flex flex-col gap-2.5 p-3 md:hidden">
+          {docsLoading && documents.length === 0 ? (
+            <p className="py-6 text-center text-[13px] text-muted-foreground">
+              Loading circulars...
+            </p>
+          ) : filteredDocuments.length === 0 ? (
+            <p className="py-6 text-center text-[13px] text-muted-foreground">
+              No circulars match your current filter.
+            </p>
+          ) : (
+            filteredDocuments.map((doc) => (
+              <div
+                key={doc.id}
+                className="flex flex-col gap-2 rounded-[var(--radius-card)] border border-border bg-background/60 p-3.5"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-semibold text-foreground">{doc.title}</p>
+                    {doc.is_demo && (
+                      <span className="mt-1 inline-block rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                        Demo document, not an official circular
+                      </span>
+                    )}
+                  </div>
+                  <span
+                    className={cn(
+                      "inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[11px] font-medium capitalize",
+                      doc.status === "active"
+                        ? "border-status-verified-border bg-status-verified-bg text-status-verified"
+                        : "border-status-superseded-border bg-status-superseded-bg text-status-superseded",
+                    )}
+                  >
+                    {doc.status}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-muted-foreground">
+                  <span className="tabular-nums">{doc.effective_date}</span>
+                  <span className="capitalize">
+                    {doc.amendment_relation === "none" ? "Original" : doc.amendment_relation}
+                  </span>
+                  <span className="tabular-nums">{doc.clause_count} clauses</span>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Desktop table view */}
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full min-w-[600px] border-collapse text-left text-xs">
             <thead>
               <tr className="border-b border-border bg-muted/40 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
@@ -803,7 +929,12 @@ export function AdminView({ onNavigateAsk }: AdminViewProps) {
                     className="transition-colors hover:bg-muted/30"
                   >
                     <td className="px-4 py-3 font-medium text-foreground sm:px-5">
-                      {doc.title}
+                      <div>{doc.title}</div>
+                      {doc.is_demo && (
+                        <span className="mt-1 inline-block rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                          Demo document, not an official circular
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-3 tabular-nums text-muted-foreground">
                       {doc.effective_date}
@@ -839,6 +970,80 @@ export function AdminView({ onNavigateAsk }: AdminViewProps) {
           </table>
         </div>
       </section>
+
+      {/* Amendment chain view */}
+      {amendmentChains.length > 0 && (
+        <section className="rounded-[var(--radius-card)] border border-border bg-card p-4 sm:p-5">
+          <h2 className="mb-3 flex items-center gap-2 text-[15px] font-semibold text-foreground">
+            <GitBranch className="h-4 w-4 text-brand" aria-hidden="true" />
+            <span>Amendment Chain</span>
+          </h2>
+          <div className="flex flex-col gap-2.5">
+            {amendmentChains.map((edge) => (
+              <div
+                key={edge.id}
+                className="flex flex-col gap-2 rounded-[var(--radius-control)] border border-border bg-muted/30 p-3 text-[13px] sm:flex-row sm:items-center sm:justify-between"
+              >
+                <span className="font-medium text-foreground">
+                  {edge.fromTitle}{" "}
+                  <span className="text-[12px] tabular-nums text-muted-foreground">
+                    ({edge.fromDate})
+                  </span>
+                </span>
+                <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-status-amended-border bg-status-amended-bg px-2 py-0.5 text-[11px] font-semibold capitalize text-status-amended">
+                  <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                  {edge.relation}
+                </span>
+                <span className="text-muted-foreground">
+                  {edge.targetTitle}{" "}
+                  <span className="text-[11px] capitalize">({edge.targetStatus})</span>
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Confirmation dialog before replaces / repeals */}
+      <Dialog.Root open={confirmSupersedeOpen} onOpenChange={setConfirmSupersedeOpen}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-40 bg-background/60 backdrop-blur-[2px]" />
+          <Dialog.Content
+            aria-label="Confirm superseding circular"
+            className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-[var(--radius-card)] border border-border bg-card p-5 text-card-foreground shadow-[var(--shadow-floating)] focus:outline-none"
+          >
+            <Dialog.Title className="text-[17px] font-semibold text-foreground">
+              Confirm circular replacement
+            </Dialog.Title>
+            <Dialog.Description className="mt-2 text-[14px] leading-relaxed text-muted-foreground">
+              This upload will mark{" "}
+              <strong className="font-semibold text-foreground">
+                {targetDocument?.title ?? `Circular #${targetDocId}`}
+              </strong>{" "}
+              as <strong className="font-semibold text-status-superseded">Superseded</strong> because
+              the relation is set to{" "}
+              <strong className="font-semibold text-foreground capitalize">{relationType}</strong>.
+            </Dialog.Description>
+            <div className="mt-5 flex justify-end gap-2">
+              <Dialog.Close asChild>
+                <button
+                  type="button"
+                  className="inline-flex min-h-[40px] items-center rounded-[var(--radius-control)] border border-border bg-background px-4 text-[13px] font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Cancel
+                </button>
+              </Dialog.Close>
+              <button
+                type="button"
+                onClick={() => void performUpload()}
+                className="inline-flex min-h-[40px] items-center rounded-[var(--radius-control)] bg-destructive px-4 text-[13px] font-semibold text-destructive-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Confirm &amp; Supersede
+              </button>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
     </div>
   );
 }

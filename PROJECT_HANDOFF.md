@@ -144,6 +144,10 @@ npm run dev -- --host 127.0.0.1 --port 5173
 ---
 
 ## 7. Changelog (Reverse Chronological)
+- **2026-12-30 (Phase 4 — Proof Benchmark & Admin Polish on `premium-ui`):**
+  - Added 50-question evaluation suite (`backend/eval_questions.json`: 10 each of `answerable`, `cross_language`, `amendment`, `no_evidence`, `fake_citation`) and real runner `backend/eval.py` saving results to `backend/eval_results.json`. Removed hardcoded fallback scores from `main.py` (`GET /api/eval`) and fake seed rows from `seed.py`.
+  - Real baseline run (`offline / offline-deterministic`): `40/50 passed`, `Top-3=73.3%`, `Faithfulness=100.0%`, `ExactQuote=100.0%`, `Refusals=90.0%` (native-script Indic keyword misses honestly reported).
+  - Rebuilt `ProofView.tsx` with `"Not yet measured"` unrun state, run metadata strip, 4 KPI cards (`Top-3 Retrieval`, `Claim Faithfulness`, `Exact Quote Match`, `Correct Refusals`), 4-step Method diagram, filterable expandable test-case table, and Known Limitations. Upgraded `AdminView.tsx` with dev-only demo fill, 4-step upload stepper, Radix confirm dialog before `replaces`/`repeals`, mobile card view, demo-document badge, and Amendment Chain view. Added `backend/tests/test_eval_phase4.py` (21/21 pytest passing) and `ProofView.test.tsx`.
 - **2026-12-30 (Phase 3 — Backend Trust Upgrades on `premium-ui`):**
   - Added claim-level verification (`verify_claims` + `_quote_supports_claim` in `rag.py`) enforcing exact substring quotes AND numeric/keyword grounding; unsupported claims are dropped and failed primary claims return `insufficient_evidence`. Wrapped retrieved clauses in `<circular_data>` XML delimiters to block prompt injection inside PDFs.
   - Upgraded `vector_store.py` with Unicode-aware keyword tokenization (supporting Indic scripts), `hybrid_search` (vector + keyword fusion), future-dated circular filtering (`effective_date <= today`), and preserved partial amendments (`amends` keeps target circular active while `replaces`/`repeals` supersedes it).

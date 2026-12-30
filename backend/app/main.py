@@ -1,8 +1,10 @@
+import json
 import logging
 import time
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import AsyncGenerator
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile, status
@@ -441,18 +443,25 @@ async def upload_document(
     )
 
 
+_EVAL_RESULTS_PATH = Path(__file__).resolve().parent.parent / "eval_results.json"
+
+
 @app.get("/api/eval", response_model=EvalResponse)
 def get_eval_metrics(db: Session = Depends(get_db)) -> EvalResponse:
+    if _EVAL_RESULTS_PATH.exists():
+        try:
+            data = json.loads(_EVAL_RESULTS_PATH.read_text(encoding="utf-8"))
+            if isinstance(data, dict) and data.get("measured") is True:
+                return EvalResponse(**data)
+        except Exception as exc:
+            logger.warning("Failed to read eval_results.json: %s", exc)
+
     latest = db.query(EvalRun).order_by(EvalRun.updated_at.desc(), EvalRun.id.desc()).first()
     if latest is None:
-        return EvalResponse(
-            top3_retrieval=94.0,
-            claim_faithfulness=98.0,
-            exact_quote_match=96.0,
-            total_questions=50,
-            updated_at=datetime.now(timezone.utc),
-        )
+        return EvalResponse(measured=False, total_questions=0)
+
     return EvalResponse(
+        measured=True,
         top3_retrieval=latest.top3_retrieval,
         claim_faithfulness=latest.claim_faithfulness,
         exact_quote_match=latest.exact_quote_match,

@@ -70,12 +70,30 @@ export interface UploadDocumentPayload {
   target_doc_id?: string | number;
 }
 
+export interface EvalCaseItem {
+  id: string;
+  category: string;
+  lang: string;
+  question: string;
+  expected_status: string;
+  actual_status: string;
+  quote_verified: boolean;
+  passed: boolean;
+  note?: string;
+}
+
 export interface EvalMetrics {
-  top3_retrieval: number;
-  claim_faithfulness: number;
-  exact_quote_match: number;
+  measured?: boolean;
+  top3_retrieval: number | null;
+  claim_faithfulness: number | null;
+  exact_quote_match: number | null;
+  correct_refusals?: number | null;
   total_questions: number;
-  updated_at: string;
+  passed_count?: number | null;
+  model?: string | null;
+  mode?: string | null;
+  updated_at: string | null;
+  results?: EvalCaseItem[] | null;
 }
 
 export interface HealthStatus {
