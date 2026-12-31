@@ -504,6 +504,13 @@ export function CitizenView({
     onCitationsChange(item.response.citations);
   };
 
+  const handleLanguageSwitch = (nextLang: LangCode) => {
+    onLangChange(nextLang);
+    if (submittedQuestion && response && !loading && nextLang !== responseLang) {
+      void submitQuery(submittedQuestion, nextLang);
+    }
+  };
+
   const handleClearHistory = () => {
     setRecent([]);
     try {
@@ -656,7 +663,7 @@ export function CitizenView({
                 <button
                   key={code}
                   type="button"
-                  onClick={() => onLangChange(code)}
+                  onClick={() => handleLanguageSwitch(code)}
                   aria-pressed={active}
                   className={cn(
                     "relative min-h-[34px] rounded-[calc(var(--radius-control)-2px)] px-2.5 text-[12px] font-medium transition-colors duration-150",

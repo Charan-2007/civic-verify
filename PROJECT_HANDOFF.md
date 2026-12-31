@@ -165,6 +165,9 @@ cd "d:\Civic Verify\frontend"; npm run test:e2e                         # Playwr
 ---
 
 ## 7. Changelog (Reverse Chronological)
+- **2026-12-31 (`v1.3.2` — Auto-Regenerate Answer on Language Switch on `main`):**
+  - Added `handleLanguageSwitch()` in `CitizenView.tsx`: when an answer is already displayed and the user clicks another language pill (`EN`/`TE`/`HI`/`TA`/`KN`), CivicVerify automatically re-queries `submitQuery(submittedQuestion, nextLang)` so the answer, action roadmap, headings, and follow-ups update immediately into the new language.
+  - Bumped `frontend/package.json` to **`"version": "1.3.2"`**.
 - **2026-12-31 (`v1.3.1` — Guaranteed Step-by-Step Roadmap Points for Every Answer on `main`):**
   - Added `frontend/src/lib/roadmapFallback.ts` (`resolveActionRoadmap`) so every `verified`/`amended` answer renders localized **Who to consult**, **Estimated cost / fees**, **Documents needed**, and **Step-by-step process** points inside **"What you should do next"** even when responses are cached, restored from `localStorage`, or missing backend `action_roadmap`.
   - Bumped `frontend/package.json` to **`"version": "1.3.1"`**.
