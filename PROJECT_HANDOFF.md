@@ -165,6 +165,10 @@ cd "d:\Civic Verify\frontend"; npm run test:e2e                         # Playwr
 ---
 
 ## 7. Changelog (Reverse Chronological)
+- **2026-12-31 (`v1.3.0` — Citizen Action Roadmap inside "What you should do next" on `main`):**
+  - Added optional `ActionRoadmapOut` (`office_to_consult`, `documents_needed`, `estimated_cost`, `steps`) to `backend/app/schemas.py` and `RAGActionRoadmapSchema` to `backend/app/rag.py` (strictly grounded in `<circular_data>` with explicit `"verify exact fee at municipal office"` guidance when absent; omitted on `insufficient_evidence` refusals), plus offline deterministic roadmaps for Property Tax, Water/Borewell, and Trade License queries.
+  - Added `ActionRoadmap` TypeScript type (`frontend/src/types/api.ts`) and rendered the localized **Complete Action Roadmap** (`EN`, `TE`, `HI`, `TA`, `KN`) directly inside **"What you should do next"** in `AnswerCard.tsx` with icons for office, cost, document checklist, and numbered steps.
+  - Bumped `frontend/package.json` to **`"version": "1.3.0"`**.
 - **2026-12-31 (`v1.2.6` — Zero-Lag Frame-Synced HoldClearButton Fill on `main`):**
   - Removed the competing `transition-[width] duration-75 ease-linear` from `HoldClearButton.tsx` so the solid red fill (`width: ${pct}%`) stays 1:1 with the displayed percentage on every `requestAnimationFrame` tick and resets immediately on release.
   - Added a `clip-path`-masked white text/icon overlay clipped to the exact filled width so the label stays razor-sharp across both uncovered and filled portions of the button while keeping dimensions constant.

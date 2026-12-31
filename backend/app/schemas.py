@@ -39,10 +39,18 @@ class ClaimOut(BaseModel):
     is_primary: bool = False
 
 
+class ActionRoadmapOut(BaseModel):
+    office_to_consult: str
+    documents_needed: list[str] = Field(default_factory=list)
+    estimated_cost: str
+    steps: list[str] = Field(default_factory=list)
+
+
 class QueryResponse(BaseModel):
     answer: str
     status: AnswerStatus
     action_step: str
+    action_roadmap: ActionRoadmapOut | None = None
     follow_ups: list[str]
     citations: list[CitationOut]
     cached: bool = False

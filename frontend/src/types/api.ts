@@ -28,10 +28,18 @@ export interface ClaimItem {
   is_primary?: boolean;
 }
 
+export interface ActionRoadmap {
+  office_to_consult: string;
+  documents_needed: string[];
+  estimated_cost: string;
+  steps: string[];
+}
+
 export interface QueryResponse {
   answer: string;
   status: QueryStatus;
   action_step: string;
+  action_roadmap?: ActionRoadmap | null;
   follow_ups: string[];
   citations: Citation[];
   cached: boolean;

@@ -5,8 +5,11 @@ import {
   Building2,
   Check,
   Copy,
+  FileCheck2,
   FileSearch,
   FileText,
+  IndianRupee,
+  ListChecks,
   Loader2,
   Printer,
   Share2,
@@ -119,6 +122,59 @@ const TTS_LABELS: Record<LangCode, { listen: string; loading: string; stop: stri
   HI: { listen: "सुनें", loading: "लोड हो रहा है…", stop: "रोकें" },
   TA: { listen: "கேளுங்கள்", loading: "ஏற்றுகிறது…", stop: "நிறுத்து" },
   KN: { listen: "ಆಲಿಸಿ", loading: "ಲೋಡ್ ಆಗುತ್ತಿದೆ…", stop: "ನಿಲ್ಲಿಸಿ" },
+};
+
+const ROADMAP_LABELS: Record<
+  LangCode,
+  {
+    title: string;
+    office: string;
+    docs: string;
+    cost: string;
+    steps: string;
+    note: string;
+  }
+> = {
+  EN: {
+    title: "Complete Action Roadmap",
+    office: "Who to consult",
+    docs: "Documents needed",
+    cost: "Estimated cost / fees",
+    steps: "Step-by-step process",
+    note: "General guidance — confirm exact fees and documents with the municipal office.",
+  },
+  TE: {
+    title: "పూర్తి కార్యాచరణ మార్గదర్శి",
+    office: "ఎవరిని సంప్రదించాలి",
+    docs: "అవసరమైన పత్రాలు",
+    cost: "అంచనా ఖర్చు / ఫీజులు",
+    steps: "దశల వారీ ప్రక్రియ",
+    note: "సాధారణ మార్గదర్శనం — ఖచ్చితమైన ఫీజులు మరియు పత్రాలను మునిసిపల్ కార్యాలయంలో నిర్ధారించుకోండి.",
+  },
+  HI: {
+    title: "संपूर्ण कार्य रोडमैप",
+    office: "किससे संपर्क करें",
+    docs: "आवश्यक दस्तावेज़",
+    cost: "अनुमानित लागत / शुल्क",
+    steps: "चरण-दर-चरण प्रक्रिया",
+    note: "सामान्य मार्गदर्शन — सटीक शुल्क और दस्तावेज़ नगरपालिका कार्यालय से सत्यापित करें।",
+  },
+  TA: {
+    title: "முழு செயல் வழிகாட்டி",
+    office: "யாரைத் தொடர்பு கொள்ள வேண்டும்",
+    docs: "தேவையான ஆவணங்கள்",
+    cost: "மதிப்பிடப்பட்ட கட்டணம்",
+    steps: "படிப்படியான செயல்முறை",
+    note: "பொது வழிகாட்டல் — துல்லியமான கட்டணம் மற்றும் ஆவணங்களை நகராட்சி அலுவலகத்தில் உறுதிப்படுத்தவும்.",
+  },
+  KN: {
+    title: "ಸಂಪೂರ್ಣ ಕಾರ್ಯ ಮಾರ್ಗಸೂಚಿ",
+    office: "ಯಾರನ್ನು ಸಂಪರ್ಕಿಸಬೇಕು",
+    docs: "ಅಗತ್ಯವಿರುವ ದಾಖಲೆಗಳು",
+    cost: "ಅಂದಾಜು ವೆಚ್ಚ / ಶುಲ್ಕಗಳು",
+    steps: "ಹಂತ-ಹಂತದ ಪ್ರಕ್ರಿಯೆ",
+    note: "ಸಾಮಾನ್ಯ ಮಾರ್ಗದರ್ಶನ — ನಿಖರ ಶುಲ್ಕ ಮತ್ತು ದಾಖಲೆಗಳನ್ನು ಪುರಸಭೆ ಕಚೇರಿಯಲ್ಲಿ ದೃಢಪಡಿಸಿ.",
+  },
 };
 
 export function AnswerCard({
@@ -398,16 +454,90 @@ export function AnswerCard({
         </section>
       )}
 
-      {/* 3. "What you should do next" box from action_step */}
+      {/* 3. "What you should do next" box from action_step + Complete Action Roadmap */}
       {response.action_step && (
-        <div className="rounded-r-[var(--radius-control)] border-l-2 border-l-brand bg-brand-muted/45 px-3.5 py-2.5">
-          <div className="mb-0.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-brand">
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{t.nextStepTitle}</span>
+        <div className="flex flex-col gap-3 rounded-r-[var(--radius-control)] border-l-2 border-l-brand bg-brand-muted/45 px-3.5 py-3">
+          <div>
+            <div className="mb-0.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-brand">
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t.nextStepTitle}</span>
+            </div>
+            <p className="text-[14px] leading-relaxed text-foreground">
+              {response.action_step}
+            </p>
           </div>
-          <p className="text-[14px] leading-relaxed text-foreground">
-            {response.action_step}
-          </p>
+
+          {response.action_roadmap && response.status !== "insufficient_evidence" && (
+            <div className="flex flex-col gap-3 border-t border-brand-border/40 pt-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="flex items-center gap-1.5 text-[12px] font-semibold text-foreground">
+                  <ListChecks className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                  <span>{ROADMAP_LABELS[lang].title}</span>
+                </h3>
+                <span className="text-[11px] text-muted-foreground">
+                  {ROADMAP_LABELS[lang].note}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div className="rounded-[var(--radius-control)] border border-border/70 bg-card/80 p-3">
+                  <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    <Building2 className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                    <span>{ROADMAP_LABELS[lang].office}</span>
+                  </div>
+                  <p className="text-[13px] leading-snug text-foreground">
+                    {response.action_roadmap.office_to_consult}
+                  </p>
+                </div>
+
+                <div className="rounded-[var(--radius-control)] border border-border/70 bg-card/80 p-3">
+                  <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    <IndianRupee className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                    <span>{ROADMAP_LABELS[lang].cost}</span>
+                  </div>
+                  <p className="text-[13px] leading-snug text-foreground">
+                    {response.action_roadmap.estimated_cost}
+                  </p>
+                </div>
+              </div>
+
+              {response.action_roadmap.documents_needed.length > 0 && (
+                <div className="rounded-[var(--radius-control)] border border-border/70 bg-card/80 p-3">
+                  <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    <FileCheck2 className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                    <span>{ROADMAP_LABELS[lang].docs}</span>
+                  </div>
+                  <ul className="grid grid-cols-1 gap-1 text-[13px] text-foreground sm:grid-cols-2">
+                    {response.action_roadmap.documents_needed.map((doc) => (
+                      <li key={doc} className="flex items-start gap-1.5">
+                        <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-status-verified" aria-hidden="true" />
+                        <span>{doc}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {response.action_roadmap.steps.length > 0 && (
+                <div className="rounded-[var(--radius-control)] border border-border/70 bg-card/80 p-3">
+                  <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    <ListChecks className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                    <span>{ROADMAP_LABELS[lang].steps}</span>
+                  </div>
+                  <ol className="flex flex-col gap-2">
+                    {response.action_roadmap.steps.map((step, i) => (
+                      <li key={step} className="flex items-start gap-2.5 text-[13px] leading-snug text-foreground">
+                        <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-brand-border bg-brand-muted text-[11px] font-semibold tabular-nums text-brand">
+                          {i + 1}
+                        </span>
+                        <span>{step}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 

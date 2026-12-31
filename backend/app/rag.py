@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.schemas import CitationOut, ClaimOut, QueryResponse, SupportedLang
+from app.schemas import ActionRoadmapOut, CitationOut, ClaimOut, QueryResponse, SupportedLang
 from app.vector_store import (
     expand_with_amendment_pairs,
     hybrid_search,
@@ -85,10 +85,18 @@ class RAGClaimSchema(BaseModel):
     is_primary: bool = Field(default=False, description="True if this is the main claim answering the user's question.")
 
 
+class RAGActionRoadmapSchema(BaseModel):
+    office_to_consult: str = Field(..., description="Specific municipal office, department, or official portal the citizen should consult/visit, in the requested language.")
+    documents_needed: list[str] = Field(default_factory=list, description="2-5 practical documents the citizen should bring/prepare, in the requested language.")
+    estimated_cost: str = Field(..., description="Exact fee/cost/rebate mentioned in the cited circular; if no fee is specified, say 'Verify exact fee at municipal office' in the requested language.")
+    steps: list[str] = Field(default_factory=list, description="3-5 clear step-by-step actions to complete the process, in the requested language.")
+
+
 class RAGAnswerSchema(BaseModel):
     answer: str = Field(..., description="Clear, citizen-friendly answer written in the requested language.")
     status: Literal["verified", "amended", "insufficient_evidence"]
     action_step: str = Field(..., description="One concrete next step the citizen should take, in the requested language.")
+    action_roadmap: RAGActionRoadmapSchema | None = Field(default=None, description="Practical step-by-step completion roadmap when status is verified or amended; null when insufficient_evidence.")
     follow_ups: list[str] = Field(default_factory=list, description="Up to 3 short follow-up questions in the requested language.")
     citations: list[RAGCitationSchema] = Field(default_factory=list)
     claims: list[RAGClaimSchema] = Field(default_factory=list)
@@ -384,10 +392,62 @@ def _offline_deterministic_answer(
         action_step = "Refer to the cited circular clause and contact your local municipal ward office for formal clarification."
         follow_ups = _OFFLINE_REFUSALS[safe_lang][2]
 
+    action_roadmap: ActionRoadmapOut | None = None
+    q_low = query.lower()
+    if "property tax" in q_low or "rebate" in q_low or "penalty" in q_low:
+        action_roadmap = ActionRoadmapOut(
+            office_to_consult="Municipal Revenue Office / Ward Sachivalayam / Official Municipal Tax Portal",
+            documents_needed=[
+                "Property Tax Assessment Number (PTIN)",
+                "Previous year tax payment receipt",
+                "Owner ID proof (Aadhaar or Voter ID)",
+            ],
+            estimated_cost="Based on assessed base property tax (apply cited rebate/penalty rate; confirm exact due amount on portal).",
+            steps=[
+                "Check your current property tax demand and rebate eligibility on the municipal portal using your PTIN.",
+                "Verify whether any early-bird rebate window is still open or if late penalty rates apply.",
+                "Pay online via the official portal or at the Municipal Revenue counter.",
+                "Download and save the stamped digital receipt for your records.",
+            ],
+        )
+    elif "borewell" in q_low or "water" in q_low or "rainwater" in q_low:
+        action_roadmap = ActionRoadmapOut(
+            office_to_consult="Municipal Water Supply & Engineering Department",
+            documents_needed=[
+                "Site plan / property ownership proof",
+                "Rainwater harvesting recharge pit compliance proof",
+                "Owner ID proof and filled borewell application form",
+            ],
+            estimated_cost="Use the permit fee & refundable inspection deposit stated in the cited circular (confirm at department counter).",
+            steps=[
+                "Confirm plot size requirements and ensure a rainwater harvesting pit is planned or functional.",
+                "Prepare the application form with your site plan and ID documents.",
+                "Submit the application and pay the prescribed fee at the Water Supply office.",
+                "Schedule the site inspection and collect formal written approval before drilling.",
+            ],
+        )
+    elif "trade license" in q_low or "shop" in q_low:
+        action_roadmap = ActionRoadmapOut(
+            office_to_consult="Municipal Trade Licensing Cell / Official Municipal Portal",
+            documents_needed=[
+                "Shop rental agreement or ownership document",
+                "Owner ID proof and business address proof",
+                "Previous trade license copy (for renewals) & fire safety self-declaration (if applicable)",
+            ],
+            estimated_cost="Use the annual fee stated in the cited circular based on shop floor area (confirm late penalty if past deadline).",
+            steps=[
+                "Determine your shop category and floor area bracket under the active circular.",
+                "Gather identity, premises, and safety declaration documents.",
+                "Submit the renewal or new license application online on the municipal portal.",
+                "Pay the applicable fee and download the QR-verified trade license certificate.",
+            ],
+        )
+
     return QueryResponse(
         answer=answer,
         status=status,
         action_step=action_step,
+        action_roadmap=action_roadmap,
         follow_ups=follow_ups,
         citations=citations,
         cached=False,
@@ -469,6 +529,9 @@ def run_rag_query(
         "4. Populate `claims` with atomic claims, marking the main claim with `is_primary: true`.\n"
         "5. If an active amending circular supersedes or updates an older circular relevant to the question, "
         "set `status` to \"amended\", explain the current active rule clearly, and cite BOTH active and superseded clauses.\n"
+        "6. When status is 'verified' or 'amended', populate `action_roadmap` with practical step-by-step completion guidance "
+        f"(written in {lang_name}): `office_to_consult`, `documents_needed`, `estimated_cost` (ONLY cite fees stated in <circular_data>; "
+        "otherwise explicitly state to verify exact fees at the municipal office), and 3-5 clear `steps`.\n"
         "6. If the provided clauses do NOT support an answer, set `status` to \"insufficient_evidence\", "
         "return empty `citations` and `claims`, and give a helpful refusal.\n"
         "7. Otherwise, set `status` to \"verified\"."
@@ -551,10 +614,20 @@ def run_rag_query(
     if has_amendment or ("active" in statuses and "superseded" in statuses):
         final_status = "amended"
 
+    roadmap_out: ActionRoadmapOut | None = None
+    if parsed.action_roadmap is not None:
+        roadmap_out = ActionRoadmapOut(
+            office_to_consult=parsed.action_roadmap.office_to_consult,
+            documents_needed=parsed.action_roadmap.documents_needed[:6],
+            estimated_cost=parsed.action_roadmap.estimated_cost,
+            steps=parsed.action_roadmap.steps[:6],
+        )
+
     return QueryResponse(
         answer=final_answer,
         status=final_status,
         action_step=parsed.action_step,
+        action_roadmap=roadmap_out,
         follow_ups=parsed.follow_ups[:3],
         citations=verified_citations,
         cached=False,
