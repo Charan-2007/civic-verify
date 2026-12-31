@@ -22,6 +22,7 @@ import { DocStatusBadge, StatusBadge } from "@/components/ui/status-badge";
 import { useToast } from "@/components/ui/toast";
 import { ToolCallCard, ToolCallGroup } from "@/components/ui/tool-call-card-clean";
 import { UI_STRINGS } from "@/lib/i18n";
+import { resolveActionRoadmap } from "@/lib/roadmapFallback";
 import { cn, formatDisplayDate } from "@/lib/utils";
 import type { Citation, LangCode, QueryResponse } from "@/types/api";
 
@@ -262,6 +263,7 @@ export function AnswerCard({
 
   const activeCitations = response.citations.filter((c) => c.doc_status === "active");
   const supersededCitations = response.citations.filter((c) => c.doc_status === "superseded");
+  const roadmap = resolveActionRoadmap(response, lang, question);
   const showTimeline =
     response.status === "amended" &&
     activeCitations.length > 0 &&
@@ -467,7 +469,7 @@ export function AnswerCard({
             </p>
           </div>
 
-          {response.action_roadmap && response.status !== "insufficient_evidence" && (
+          {roadmap && response.status !== "insufficient_evidence" && (
             <div className="flex flex-col gap-3 border-t border-brand-border/40 pt-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="flex items-center gap-1.5 text-[12px] font-semibold text-foreground">
@@ -486,7 +488,7 @@ export function AnswerCard({
                     <span>{ROADMAP_LABELS[lang].office}</span>
                   </div>
                   <p className="text-[13px] leading-snug text-foreground">
-                    {response.action_roadmap.office_to_consult}
+                    {roadmap.office_to_consult}
                   </p>
                 </div>
 
@@ -496,19 +498,19 @@ export function AnswerCard({
                     <span>{ROADMAP_LABELS[lang].cost}</span>
                   </div>
                   <p className="text-[13px] leading-snug text-foreground">
-                    {response.action_roadmap.estimated_cost}
+                    {roadmap.estimated_cost}
                   </p>
                 </div>
               </div>
 
-              {response.action_roadmap.documents_needed.length > 0 && (
+              {roadmap.documents_needed.length > 0 && (
                 <div className="rounded-[var(--radius-control)] border border-border/70 bg-card/80 p-3">
                   <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                     <FileCheck2 className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
                     <span>{ROADMAP_LABELS[lang].docs}</span>
                   </div>
                   <ul className="grid grid-cols-1 gap-1 text-[13px] text-foreground sm:grid-cols-2">
-                    {response.action_roadmap.documents_needed.map((doc) => (
+                    {roadmap.documents_needed.map((doc) => (
                       <li key={doc} className="flex items-start gap-1.5">
                         <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-status-verified" aria-hidden="true" />
                         <span>{doc}</span>
@@ -518,14 +520,14 @@ export function AnswerCard({
                 </div>
               )}
 
-              {response.action_roadmap.steps.length > 0 && (
+              {roadmap.steps.length > 0 && (
                 <div className="rounded-[var(--radius-control)] border border-border/70 bg-card/80 p-3">
                   <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                     <ListChecks className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
                     <span>{ROADMAP_LABELS[lang].steps}</span>
                   </div>
                   <ol className="flex flex-col gap-2">
-                    {response.action_roadmap.steps.map((step, i) => (
+                    {roadmap.steps.map((step, i) => (
                       <li key={step} className="flex items-start gap-2.5 text-[13px] leading-snug text-foreground">
                         <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-brand-border bg-brand-muted text-[11px] font-semibold tabular-nums text-brand">
                           {i + 1}
